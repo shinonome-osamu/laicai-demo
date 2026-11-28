@@ -321,7 +321,7 @@ function effectiveBatchRate(foreignCents, paidCnyCents, feeCnyCents = 0) {
 const VISION_STORAGE_KEY = 'laicai.vision.v1';
 
 const visionProviders = [
-  {id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', models:['google/gemini-2.5-flash','openai/gpt-4o-mini','qwen/qwen2.5-vl-72b-instruct','anthropic/claude-3.5-haiku']},
+  {id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', models:['deepseek/deepseek-v4.1-flash','google/gemini-2.5-flash','qwen/qwen2.5-vl-72b-instruct','anthropic/claude-3.5-haiku']},
   {id:'siliconflow', name:'硅基流动 SiliconFlow', baseUrl:'https://api.siliconflow.cn/v1', models:['Qwen/Qwen2.5-VL-72B-Instruct','Qwen/Qwen2.5-VL-32B-Instruct']},
   {id:'zhipu', name:'智谱 GLM', baseUrl:'https://open.bigmodel.cn/api/paas/v4', models:['glm-4.5v','glm-4v-plus']},
   {id:'dashscope', name:'阿里百炼', baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1', models:['qwen-vl-max','qwen-vl-plus']},
@@ -335,7 +335,7 @@ function presetFor(id) {
 }
 
 function defaultVisionConfig() {
-  return {provider:'openrouter', baseUrl:'https://openrouter.ai/api/v1', model:'google/gemini-2.5-flash', key:'', autoSave:false};
+  return {provider:'openrouter', baseUrl:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-v4.1-flash', key:'', autoSave:false};
 }
 
 function normalizeVisionConfig(raw) {
@@ -343,7 +343,8 @@ function normalizeVisionConfig(raw) {
   return {
     provider: String(cfg.provider || 'custom'),
     baseUrl: String(cfg.baseUrl || '').trim().replace(/\/+$/, ''),
-    model: String(cfg.model || '').trim(),
+    model: (cfg.provider==='openrouter' && cfg.model==='google/gemini-2.5-flash' && !cfg.modelConfigVersion) ? 'deepseek/deepseek-v4.1-flash' : String(cfg.model || '').trim(),
+    modelConfigVersion: 2,
     key: String(cfg.key || '').trim(),
     autoSave: !!cfg.autoSave
   };
@@ -3306,7 +3307,7 @@ function visionPanel(){
 function collectVisionCfg(){
   const form=$('#vision-form'),f=form?new FormData(form):null;
   const key=f?String(f.get('key')||'').trim():'';
-  return normalizeVisionConfig({provider:f?f.get('provider'):visionCfg.provider,baseUrl:f?f.get('baseUrl'):visionCfg.baseUrl,model:f?f.get('model'):visionCfg.model,key:key||visionCfg.key,autoSave:f?!!f.get('autoSave'):visionCfg.autoSave});
+  return normalizeVisionConfig({modelConfigVersion:2,provider:f?f.get('provider'):visionCfg.provider,baseUrl:f?f.get('baseUrl'):visionCfg.baseUrl,model:f?f.get('model'):visionCfg.model,key:key||visionCfg.key,autoSave:f?!!f.get('autoSave'):visionCfg.autoSave});
 }
 async function testVision(){
   const box=$('#vision-error'),cfg=collectVisionCfg(),tune=visionTuning(cfg);
