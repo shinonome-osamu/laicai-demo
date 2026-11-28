@@ -771,7 +771,7 @@ body[data-page="market"] .edu-v2 .growth-hero h2{font-size:24px}
 body[data-page="market"] .edu-v2 .growth-hero p{font-size:12px}
 body[data-page="market"] .edu-v2 .sector-tools{justify-content:flex-start}}
 /* Shared visual language with the ledger and item sections. */
-body[data-page="market"] .edu-v2{--ink:#20352d;--muted:#7d857e;--green:#235c45;--accent:#d9edb0;--paper:#f6f7f2;--line:#e8ebe3;--white:#fff;--amber:#a77b36;--red:#b26050;--lilac:#eef3e5;--sage:#eef3e5;--peach:#f2f6eb;--butter:#f8edc9;font-family:inherit;font-size:12px;line-height:1.9;color:var(--ink)}
+body[data-page="market"] .edu-v2{--lilac:var(--paper);--sage:var(--paper);--peach:var(--paper);--butter:var(--paper);font-family:inherit;font-size:12px;line-height:1.9;color:var(--ink)}
 body[data-page="market"] .edu-v2 :is(h1,h2,h3,h4,button,input,textarea,select,strong,em){font-family:inherit!important;letter-spacing:normal!important}
 body[data-page="market"] .edu-v2 h1{font-size:28px;font-weight:600;line-height:1.5}
 body[data-page="market"] .edu-v2 h2{font-size:22px;font-weight:500;line-height:1.6}
@@ -786,7 +786,7 @@ body[data-page="market"] .edu-v2 :is(.learning-primary,.learning-secondary,.entr
 body[data-page="market"] .edu-v2 :is(.learning-primary,.entry-ask,.entry-submit,.coach-ai-btn){background:var(--green)!important;color:white!important;border-color:var(--green)!important}
 body[data-page="market"] .edu-v2 :is(.learning-secondary,.learning-connect){background:white!important;color:var(--green)!important}
 body[data-page="market"] .edu-v2 :is(.reading-sheet,.sector-board,.growth-hero,.agent-entry,.coach-main,.plan-card,.focus-panel,.reading-banner){border:1px solid var(--line);border-radius:15px;box-shadow:none;background:white}
-body[data-page="market"] .edu-v2 :is(.growth-hero,.agent-entry,.reading-banner){background:#eef3e5}
+body[data-page="market"] .edu-v2 :is(.growth-hero,.agent-entry,.reading-banner){background:white}
 body[data-page="market"] .edu-v2 :is(.learning-tabs,.reading-filters) button{font-size:12px;color:var(--muted);font-weight:400}
 body[data-page="market"] .edu-v2 :is(.learning-tabs,.reading-filters) button.active,body[data-page="market"] .edu-v2 :is(.learning-tabs,.reading-filters) button[aria-pressed="true"]{color:var(--green);border-color:var(--green);font-weight:600}
 body[data-page="market"] .edu-v2 .reading-sheet>h2{font-size:22px}
@@ -794,6 +794,11 @@ body[data-page="market"] .edu-v2 :is(.reader-original,.learning-message>div,.loc
 body[data-page="market"] .edu-v2 :is(.reader-source,.reading-caption,.method-note){font-size:11px;color:var(--muted)}
 body[data-page="market"] .edu-v2 svg{vertical-align:middle;flex-shrink:0}
 @media(max-width:760px){body[data-page="market"] .edu-v2 h1{font-size:23px}body[data-page="market"] .edu-v2 h2{font-size:19px}}
+
+/* Inherit the default product palette rather than a separate growth theme. */
+body[data-page="market"] .edu-v2 :is(h1,h2,h3,h4,em,.reader-original,.local-advice-body){color:var(--ink)!important}
+body[data-page="market"] .edu-v2 :is(.growth-hero,.agent-entry,.reading-banner,.reading-sheet,.sector-board,.coach-main,.plan-card,.focus-panel,.reader-original,.learning-message){background:white!important;border-color:var(--line)!important}
+body[data-page="market"] .edu-v2 :is(.learning-kicker,.reader-source,.reading-caption,.method-note,.entry-note){color:var(--muted)!important}
 </style>
 </head>
 <body>
