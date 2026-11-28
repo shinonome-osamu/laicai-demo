@@ -799,6 +799,21 @@ body[data-page="market"] .edu-v2 svg{vertical-align:middle;flex-shrink:0}
 body[data-page="market"] .edu-v2 :is(h1,h2,h3,h4,em,.reader-original,.local-advice-body){color:var(--ink)!important}
 body[data-page="market"] .edu-v2 :is(.growth-hero,.agent-entry,.reading-banner,.reading-sheet,.sector-board,.coach-main,.plan-card,.focus-panel,.reader-original,.learning-message){background:white!important;border-color:var(--line)!important}
 body[data-page="market"] .edu-v2 :is(.learning-kicker,.reader-source,.reading-caption,.method-note,.entry-note){color:var(--muted)!important}
+/* Dialogue spacing and role separation. */
+body[data-page="market"] .edu-v2 :is(.aux-chat,.chat-messages){padding:12px 20px!important}
+body[data-page="market"] .edu-v2 .learning-message{padding:18px 20px!important;margin:14px 0!important;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+body[data-page="market"] .edu-v2 .learning-message.from-user{background:#f1f3ee!important;border-color:#e1e7d7!important;margin-left:24px!important}
+body[data-page="market"] .edu-v2 .learning-message>small{display:block;color:var(--muted);margin-bottom:9px;font-size:11px}
+body[data-page="market"] .edu-v2 .learning-message>div{color:var(--ink);font-size:12px;line-height:1.9}
+body[data-page="market"] .edu-v2 .learning-message p{margin:0 0 12px;color:inherit}
+body[data-page="market"] .edu-v2 .learning-message p:last-child{margin-bottom:0}
+body[data-page="market"] .edu-v2 .learning-message :is(ul,ol){margin:10px 0 14px;padding-left:22px}
+body[data-page="market"] .edu-v2 .learning-message li{padding:3px 0}
+body[data-page="market"] .edu-v2 .learning-message strong{font-weight:600;color:var(--ink)}
+body[data-page="market"] .edu-v2 .learning-message pre{white-space:pre-wrap;padding:12px;background:var(--paper);border-radius:8px}
+body[data-page="market"] .edu-v2 #growth-question::placeholder,body[data-page="market"] .edu-v2 :is(input,textarea)::placeholder{color:var(--muted)!important;opacity:1}
+@media(max-width:760px){body[data-page="market"] .edu-v2 :is(.aux-chat,.chat-messages){padding:10px 12px!important}body[data-page="market"] .edu-v2 .learning-message{padding:15px 16px!important}body[data-page="market"] .edu-v2 .learning-message.from-user{margin-left:12px!important}}
+body[data-page="market"] .edu-v2 :is(#growth-question,#education-question){background:#f6f7f2!important}
 </style>
 </head>
 <body>
@@ -3546,6 +3561,26 @@ document.addEventListener('input', e => {
   if (f && f.type === 'number') assetDetail.form[f.dataset.detailField] = Number(f.value);
 });
 
+// Render a small Markdown subset after HTML escaping; model output is never HTML.
+function renderGrowthText(value){
+ const escaped=String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const inline=s=>s.replace(/\*\*(.+?)\*\*/g,(_,t)=>'<strong>'+t.trim()+'</strong>').replace(/__(.+?)__/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
+ const lines=escaped.replace(/\r\n?/g,'\n').split('\n');
+ let html='',paragraph=[],list='',code=false;
+ const flush=()=>{if(paragraph.length){html+='<p>'+inline(paragraph.join('<br>'))+'</p>';paragraph=[];}};
+ const closeList=()=>{if(list){html+='</'+list+'>';list='';}};
+ for(const line of lines){
+  if(/^\s*```/.test(line)){flush();closeList();html+=code?'</pre>':'<pre>';code=!code;continue;}
+  if(code){html+=line+'\n';continue;}
+  const heading=line.match(/^\s*#{1,6}\s+(.+)$/),bullet=line.match(/^\s*[-*+]\s+(.+)$/),ordered=line.match(/^\s*\d+[.)、]\s+(.+)$/);
+  if(!line.trim()){flush();closeList();continue;}
+  if(heading){flush();closeList();html+='<h4>'+inline(heading[1])+'</h4>';continue;}
+  if(bullet||ordered){flush();const tag=ordered?'ol':'ul';if(list!==tag){closeList();html+='<'+tag+'>';list=tag;}html+='<li>'+inline((bullet||ordered)[1])+'</li>';continue;}
+  closeList();paragraph.push(line);
+ }
+ flush();closeList();if(code)html+='</pre>';return html;
+}
+
 // Reviewed teaching scenarios; never presented as live news.
 const learningArticles=[
  {id:'interest',section:['利率与生活','Rates & everyday life'],title:['存款利率变低，钱就该搬家吗？','Lower deposit rates. Should your money move?'],intro:['一条利率消息，先从一万元算起。','Make sense of a rate change with a simple example.'],body:['教学情境：假设某银行将一年期定期存款年利率从1.5%调整为1.2%。小林之前把10,000元存成了这种一年期定期，看到利率一路走低，她正在犹豫要不要把这笔钱转去基金或其他收益更高的产品。这里的利率是案例假设，不是银行的实时报价。','Teaching scenario: suppose a bank cuts its one-year deposit rate from 1.5% to 1.2%. Lin has CNY 10,000 in such a one-year fixed deposit and, seeing rates keep falling, is wondering whether to move the money into funds or other higher-yield products. These rates are hypothetical, not a live bank quote.'],
@@ -5002,8 +5037,8 @@ function createEducation({getLanguage,getConfig,isReady,request,getNews,refreshN
   const saved=preferences.saved.some(a=>a.id===n.id),a=n.example,source=[n.source,n.publishedAt||n.time].filter(Boolean).join(' · ');
   return `<div class="reader-meta"><span>${a?'CASE STUDY':feed==='custom'?'YOUR READING':'NEWS & CONTEXT'}</span>${button('save',saved?t('✓ 已收藏','✓ Saved'):t('＋ 收藏','＋ Save'),`aria-pressed="${saved}"`,'reader-save')}</div><h2 data-raw>${escapeEdu(n.title)}</h2><div class="reader-source" data-raw>${escapeEdu(source)}${a?' · '+t('数字为案例假设','Figures are hypothetical'):''}</div><div class="reader-original" data-raw>${escapeEdu(n.content).replace(/\n/g,'<br>')}</div>${/^https?:\/\//i.test(n.url||'')?`<a class="reader-source-link" href="${escapeEdu(n.url)}" target="_blank" rel="noopener noreferrer">${t('查看原始来源 ↗','Open original source ↗')}</a>`:''}<div class="reader-ai-bar"><div><span>✦</span><strong>${t('把这条，讲明白。','Let’s unpack this.')}</strong><small>${t('情境 · 概念 · 算给你看 · 容易踩的坑 · 怎么想','Scenario · concepts · numbers · pitfalls · takeaway')}</small></div>${button('explain',chatFor().pending?t('解析中…','Thinking…'):t('AI 一键解析','Explain with AI'),chatFor().pending?'disabled':'','learning-primary')}</div>${renderChat()}`;
  }
- function renderChat(){const c=chatFor();return `<div class="learning-chat"><div class="chat-meta"><strong>✳ ${t('来财学习助手','Lai Cai learning companion')}</strong><span>${isReady()?t('AI已连接','AI connected'):t('离线教学模式','Offline learning')}</span></div>${!c.messages.length?`<p class="reading-caption">${isReady()?t('解析仅基于上方材料；可以继续追问，也可以随时换一种讲法。','The explanation uses the material above. Ask a follow-up or change the level of detail.'):t('案例自带预写讲解。连接AI后，可解析实时新闻并自由问答。','Cases include written explanations. Connect AI to analyse live news and ask your own questions.')}</p>`:''}<div class="chat-messages" aria-live="polite">${c.messages.map(m=>`<div class="learning-message ${m.role==='user'?'from-user':''}"><small>${m.role==='user'?t('你','You'):escapeEdu(m.label||t('AI讲解','AI explanation'))}</small><div data-raw>${m.blocks?m.blocks.map(b=>`<section class="explanation-section"><h4>${pick([b[0],b[1]])}</h4><p>${pick([b[2],b[3]])}</p></section>`).join(''):escapeEdu(m.content).replace(/\n/g,'<br>')}</div></div>`).join('')}${c.pending?`<p class="chat-loading" role="status"><i class="spinner"></i>${t('正在梳理概念和依据…','Organising the concepts and evidence…')}</p>`:''}</div>${c.error?`<p class="learning-error" role="alert">${escapeEdu(c.error)}</p>`:''}<div class="chat-followups">${[t('讲简单一点','Make it simpler'),t('举个生活例子','Give an everyday example'),t('有哪些信息还不确定？','What is still uncertain?')].map(q=>button('followup',q,`data-question="${escapeEdu(q)}" ${c.pending?'disabled':''}`)).join('')}</div><form id="education-question-form" class="learning-compose"><label class="visually-hidden" for="education-question">${t('继续提问','Ask a follow-up')}</label><input id="education-question" value="${escapeEdu(c.draft)}" maxlength="1000" placeholder="${t('还有哪里没弄懂？接着问…','What would you like to understand next?')}" ${c.pending?'disabled':''}><button class="learning-secondary" ${c.pending?'disabled':''}>${t('发送 ↑','Ask ↑')}</button></form>${!isReady()?button('connect',t('连接自己的AI →','Connect your AI →'),'','learning-connect'):''}</div>`;}
- function renderAuxChat(){const c=chatFor();return `<div class="aux-chat" aria-live="polite">${c.messages.map(m=>`<div class="learning-message ${m.role==='user'?'from-user':''}"><small>${m.role==='user'?t('你','You'):escapeEdu(m.label||t('AI讲解','AI explanation'))}</small><div data-raw>${escapeEdu(m.content).replace(/\n/g,'<br>')}</div></div>`).join('')}${c.pending?`<p class="chat-loading"><i class="spinner"></i>${t('正在组织讲解…','Preparing an explanation…')}</p>`:''}${c.error?`<p class="learning-error" role="alert">${escapeEdu(c.error)}</p>`:''}</div>`;}
+ function renderChat(){const c=chatFor();return `<div class="learning-chat"><div class="chat-meta"><strong>✳ ${t('来财学习助手','Lai Cai learning companion')}</strong><span>${isReady()?t('AI已连接','AI connected'):t('离线教学模式','Offline learning')}</span></div>${!c.messages.length?`<p class="reading-caption">${isReady()?t('解析仅基于上方材料；可以继续追问，也可以随时换一种讲法。','The explanation uses the material above. Ask a follow-up or change the level of detail.'):t('案例自带预写讲解。连接AI后，可解析实时新闻并自由问答。','Cases include written explanations. Connect AI to analyse live news and ask your own questions.')}</p>`:''}<div class="chat-messages" aria-live="polite">${c.messages.map(m=>`<div class="learning-message ${m.role==='user'?'from-user':''}"><small>${m.role==='user'?t('你','You'):escapeEdu(m.label||t('AI讲解','AI explanation'))}</small><div data-raw>${m.blocks?m.blocks.map(b=>`<section class="explanation-section"><h4>${pick([b[0],b[1]])}</h4><p>${pick([b[2],b[3]])}</p></section>`).join(''):m.role==='user'?escapeEdu(m.content).replace(/\n/g,'<br>'):renderGrowthText(m.content)}</div></div>`).join('')}${c.pending?`<p class="chat-loading" role="status"><i class="spinner"></i>${t('正在梳理概念和依据…','Organising the concepts and evidence…')}</p>`:''}</div>${c.error?`<p class="learning-error" role="alert">${escapeEdu(c.error)}</p>`:''}<div class="chat-followups">${[t('讲简单一点','Make it simpler'),t('举个生活例子','Give an everyday example'),t('有哪些信息还不确定？','What is still uncertain?')].map(q=>button('followup',q,`data-question="${escapeEdu(q)}" ${c.pending?'disabled':''}`)).join('')}</div><form id="education-question-form" class="learning-compose"><label class="visually-hidden" for="education-question">${t('继续提问','Ask a follow-up')}</label><input id="education-question" value="${escapeEdu(c.draft)}" maxlength="1000" placeholder="${t('还有哪里没弄懂？接着问…','What would you like to understand next?')}" ${c.pending?'disabled':''}><button class="learning-secondary" ${c.pending?'disabled':''}>${t('发送 ↑','Ask ↑')}</button></form>${!isReady()?button('connect',t('连接自己的AI →','Connect your AI →'),'','learning-connect'):''}</div>`;}
+ function renderAuxChat(){const c=chatFor();return `<div class="aux-chat" aria-live="polite">${c.messages.map(m=>`<div class="learning-message ${m.role==='user'?'from-user':''}"><small>${m.role==='user'?t('你','You'):escapeEdu(m.label||t('AI讲解','AI explanation'))}</small><div data-raw>${m.role==='user'?escapeEdu(m.content).replace(/\n/g,'<br>'):renderGrowthText(m.content)}</div></div>`).join('')}${c.pending?`<p class="chat-loading"><i class="spinner"></i>${t('正在组织讲解…','Preparing an explanation…')}</p>`:''}${c.error?`<p class="learning-error" role="alert">${escapeEdu(c.error)}</p>`:''}</div>`;}
  function repaint(){if(location.hash==='#market')redraw();}
  async function ask(question){
   const model=getConfig();
