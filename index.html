@@ -157,7 +157,7 @@
 .model-candidates{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .model-option{display:flex;align-items:center;gap:6px;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 
-.item-chat{display:flex;flex-direction:column;gap:14px}.item-chat-log{max-height:55vh;min-height:190px;overflow:auto;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px}.item-chat-message{padding:16px 18px;margin:0 0 14px;background:white;border:1px solid var(--line);border-radius:12px;font-size:12px;line-height:1.9;overflow-wrap:anywhere}.item-chat-message.user{background:#eef1e9;margin-left:28px}.item-chat-message small{display:block;color:var(--muted);margin-bottom:7px}.item-chat-message p{margin:0 0 10px}.item-chat-message p:last-child{margin:0}.item-chat-message ul,.item-chat-message ol{padding-left:20px}.item-chat form{display:flex;gap:10px;align-items:flex-end}.item-chat textarea{flex:1;min-width:0;border:1px solid #e1e7d7;background:#f6f7f2;padding:11px 12px;border-radius:8px;color:var(--ink);font:inherit;font-size:12px}.item-chat textarea::placeholder{color:var(--muted)}.item-chat-error{margin:0;color:var(--red);font-size:12px}.item-chat-message strong{font-weight:600}
+.item-chat{display:flex;flex-direction:column;gap:14px}.item-chat-log{max-height:55vh;min-height:190px;overflow:auto;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px}.item-chat-message{padding:16px 18px;margin:0 0 14px;background:white;border:1px solid var(--line);border-radius:12px;font-size:12px;line-height:1.9;overflow-wrap:anywhere}.item-chat-message.user{background:#eef1e9;margin-left:28px}.item-chat-message small{display:block;color:var(--muted);margin-bottom:7px}.item-chat-message p{margin:0 0 10px}.item-chat-message p:last-child{margin:0}.item-chat-message ul,.item-chat-message ol{padding-left:20px}.chat-resale{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-size:13px}.chat-resale p{margin:0 0 8px;line-height:1.7}.item-chat .chat-resale form{display:grid;gap:10px;margin-top:12px}.item-chat .chat-resale [hidden]{display:none!important}.item-chat form{display:flex;gap:10px;align-items:flex-end}.item-chat textarea{flex:1;min-width:0;border:1px solid #e1e7d7;background:#f6f7f2;padding:11px 12px;border-radius:8px;color:var(--ink);font:inherit;font-size:12px}.item-chat textarea::placeholder{color:var(--muted)}.item-chat-error{margin:0;color:var(--red);font-size:12px}.item-chat-message strong{font-weight:600}
 </style>
 <style>body[data-page="market"] .edu-v2 button:focus-visible,body[data-page="market"] .edu-v2 a:focus-visible,body[data-page="market"] .edu-v2 input:focus-visible,body[data-page="market"] .edu-v2 select:focus-visible,body[data-page="market"] .edu-v2 textarea:focus-visible{outline-color:#99be87}
 body[data-page="market"] .edu-v2 .sidebar{background:#eff6f2;border-right:1px solid #e0ede5;padding-top:30px}
@@ -1541,6 +1541,7 @@ function cleanAsset(a) {
     warrantyDate: DATE.test(String(a.warrantyDate || '')) ? a.warrantyDate : '',
     status: ['使用中', '待退货', '闲置', '已售出', '已回收'].includes(a.status) ? a.status : '使用中',
     txId: String(a.txId || ''),
+    ...(validResaleSettings(a.resaleSettings)?{resaleSettings:validResaleSettings(a.resaleSettings)}:{}),
     note: String(a.note || '').slice(0, 160),
     resale: a.resale === null || a.resale === undefined ? null : Math.max(0, Number(a.resale) || 0)
   };
@@ -3210,13 +3211,67 @@ async function openItemAssistant(id) {
    '退货截止日': asset.returnDate, '保修截止日': asset.warrantyDate,
    '图标': asset.emoji, '备注': asset.note
  }).filter(([, value]) => value !== '' && value != null));
+ let resaleForm=validResaleSettings(asset.resaleSettings)||{...initialResaleForm(asset),chosen:'',confirmed:false};
  const firstMessage = question => JSON.stringify({source:'managed_item',profile,question});
  const full=new URL('https://udify.app/chat/An3YZhWDCZIfpF3A');full.searchParams.set('item_context',JSON.stringify({...item,profile}));
- openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>这次我们聊 ${esc(item.model)}。已带入管理物品中的资料。你想了解什么？</p></div></div><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：我想卖二手，95新，配件齐全，功能正常"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在新标签页打开助手</a></div>`,true);
- const root=document.querySelector('.item-chat'),log=root.querySelector('.item-chat-log'),form=root.querySelector('form'),input=root.querySelector('textarea'),button=form.querySelector('button'),error=root.querySelector('.item-chat-error');
+ openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>这次我们聊 ${esc(item.model)}。已带入管理物品中的资料。你想了解什么？</p></div></div><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><section class="chat-resale"><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></section><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：退货期限是什么时候？现在卖二手还划算吗？"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在新标签页打开助手</a></div>`,true);
+ const root=document.querySelector('.item-chat'),log=root.querySelector('.item-chat-log'),form=root.querySelector('#item-chat-form'),input=root.querySelector('textarea'),button=form.querySelector('button'),error=root.querySelector('.item-chat-error');
  const session=crypto.randomUUID();let token='',busy=false;
  const add=(role,text)=>{const row=document.createElement('div');row.className='item-chat-message '+role;row.innerHTML='<small>'+(role==='user'?'你':'来财')+'</small>'+(role==='user'?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':renderGrowthText(text));log.append(row);log.scrollTop=log.scrollHeight;};
- form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!input.value.trim())return;const query=input.value.trim();const payloadQuery=token?query:firstMessage(query);if(payloadQuery.length>2000){error.textContent='本条消息过长，请缩短后发送。';return;}busy=true;button.disabled=true;error.textContent='';add('user',query);input.value='';button.textContent='正在回复…';
+ let pendingQuestion='',resumedQuestion='';
+ const settingsBox=root.querySelector('.chat-resale');
+ const settingsForm=settingsBox.querySelector('form');
+ const updateProfile=()=>{
+   const f=resaleForm;
+   profile['使用时长（月）']=f.ageMonths;
+   if(f.confirmed) Object.assign(profile,{'转卖成色':f.condition,'出售节奏':{fast:'着急',normal:'一般',patient:'不急'}[f.urgency],
+     '保修状态':f.warranty?'在保':'不在保','配件情况':f.fullBox?'配件齐全':'配件不齐全','功能状态':f.functional?'正常':'故障'});
+   item.model=f.chosen||f.keyword||asset.name;
+   full.searchParams.set('item_context',JSON.stringify({...item,profile}));
+   root.querySelector('a.text-button').href=full.href;
+   root.querySelector('details dl').innerHTML=Object.entries(profile).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('');
+ };
+ const refreshSettings=()=>{
+   settingsBox.querySelector('p').textContent=(resaleForm.confirmed?'已确认的转卖设置：':'请核实这五项预填设置是否正确：')+resaleSummary(resaleForm)+'。';
+   settingsBox.querySelector('[data-confirm-resale]').hidden=resaleForm.confirmed;
+   settingsForm.hidden=true;
+   settingsForm.innerHTML='<div class="form-grid">'+resaleEditor(resaleForm)+'</div><button class="button primary">保存并确认</button>';
+   updateProfile();
+ };
+ const confirmSettings=(next)=>{
+   if(!writeResaleSettings(asset,next,next.chosen,true)){error.textContent='保存失败，请检查浏览器存储后重试。';return;}
+   resaleForm=asset.resaleSettings;
+   token=''; error.textContent=''; refreshSettings();
+   add('assistant','已保存这件物品的转卖设置。'+(pendingQuestion?'':'可以继续提问了。'));
+   if(pendingQuestion){input.value=pendingQuestion;resumedQuestion=pendingQuestion;pendingQuestion='';form.requestSubmit();}
+ };
+ settingsBox.querySelector('[data-confirm-resale]').onclick=()=>{if(!busy){if(settingsForm.hidden)confirmSettings(resaleForm);else settingsForm.requestSubmit();}};
+ settingsBox.querySelector('[data-edit-resale]').onclick=()=>{if(!busy){settingsForm.hidden=!settingsForm.hidden;if(!settingsForm.hidden)settingsForm.querySelector('select').focus();}};
+ settingsForm.onsubmit=e=>{
+   e.preventDefault();if(busy)return;
+   const next={...resaleForm},values=new FormData(settingsForm);
+   for(const [key] of resaleChoices)next[key]=typeof next[key]==='boolean'?values.get(key)==='true':values.get(key);
+   confirmSettings(next);
+ };
+ refreshSettings();
+
+ form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!input.value.trim())return;const query=input.value.trim();
+ const patch=resaleCorrections(query);
+ const isCorrection=/(?:不对|不正确|有误|要改|需要修改|改成|改为|更正)/.test(query);
+ if(isCorrection||Object.entries(patch).some(([k,v])=>!resaleForm.confirmed||resaleForm[k]!==v)){
+   const remaining=query.split(/[，,。；;！!？?\n]/).filter(clause=>/划算|多少钱|什么时候|怎么|想卖|估价|建议|还会用|不会再用/.test(clause.trim())).join('，');
+   if(remaining)pendingQuestion=remaining;
+   add('user',query);input.value='';settingsForm.hidden=false;
+   for(const [key,value] of Object.entries(patch))settingsForm.elements.namedItem(key).value=String(value);
+   add('assistant',Object.keys(patch).length?'已把你提到的变化填入选项。核对后点「保存并确认」，就会同步到这件物品的转卖建议。':'请修改对应选项，再点「保存并确认」。');return;
+ }
+ if(!resaleForm.confirmed){
+   if(/^(正确|对|对的|是的|没错|确认|都对|都正确|以上正确)[。！! ]*$/.test(query)){input.value='';add('user',query);if(settingsForm.hidden)confirmSettings(resaleForm);else settingsForm.requestSubmit();return;}
+   if(/卖|转手|出售|出手|估价|回收|挂牌|划算|调研|行情/.test(query)){
+     pendingQuestion=query;input.value='';add('user',query);add('assistant','请先核实上方五项转卖设置。点「以上正确」，或修改后保存，我会继续回答你的问题。');return;
+   }
+ }
+ const payloadQuery=token?query:firstMessage(query);if(payloadQuery.length>2000){error.textContent='本条消息过长，请缩短后发送。';return;}busy=true;button.disabled=true;error.textContent='';if(resumedQuestion!==query)add('user',query);resumedQuestion='';input.value='';button.textContent='正在回复…';
  try{const response=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,token,item,query:payloadQuery})});let result;try{result=await response.json();}catch{throw Error('助手服务尚未连接，请使用下方新标签页入口。');}if(!response.ok||!result.answer)throw Error(result.error||'助手暂时无法回答，请稍后再试。');token=result.token;add('assistant',result.answer);}
  catch(e){error.textContent=e.message;input.value=query;}finally{busy=false;button.disabled=false;button.innerHTML='发送 '+icon('arrow',14);if(root.isConnected)input.focus();}});
 }
@@ -3279,15 +3334,77 @@ const URGENCY_OPTIONS = [
   {id: 'fast', label: '着急出手'}
 ];
 
+function initialResaleForm(asset) {
+  return {ageMonths: monthsSince(asset.date), condition:'95', warranty:!!asset.warrantyDate && asset.warrantyDate >= today(),
+    fullBox:false, functional:true, urgency:'normal', keyword:asset.modelName||asset.name, ...resaleCorrections(asset.note || '')};
+}
+function validResaleSettings(value) {
+  if (!value || !['99','95','90','80','70'].includes(value.condition) ||
+      !['fast','normal','patient'].includes(value.urgency) ||
+      !['warranty','fullBox','functional'].every(key=>typeof value[key]==='boolean')) return null;
+  const ageMonths=Number(value.ageMonths);
+  return {condition:value.condition, urgency:value.urgency, warranty:value.warranty, fullBox:value.fullBox,
+    functional:value.functional, ageMonths:Number.isFinite(ageMonths)?Math.min(240,Math.max(0,ageMonths)):0,
+    keyword:String(value.keyword||'').slice(0,120), chosen:String(value.chosen||'').slice(0,120), confirmed:value.confirmed===true};
+}
+function writeResaleSettings(asset, form, chosen, confirmed) {
+  const value=validResaleSettings({...form,chosen,confirmed});
+  if (!value) return false;
+  const old=asset.resaleSettings;
+  asset.resaleSettings=value;
+  if (persist()) return true;
+  if (old) asset.resaleSettings=old; else delete asset.resaleSettings;
+  return false;
+}
+function saveDetailDefaults() {
+  const d=assetDetail, asset=d&&state.assets.find(a=>a.id===d.id);
+  if (!asset) return;
+  const defaults=initialResaleForm(asset);
+  const confirmed=asset.resaleSettings?.confirmed || ['urgency','condition','warranty','fullBox','functional'].some(k=>d.form[k]!==defaults[k]);
+  if(writeResaleSettings(asset,d.form,d.chosen,confirmed)) toast('已保存这件物品的转卖设置');
+}
+const resaleChoices = [
+  ['urgency','出售节奏',[['normal','一般'],['fast','急着卖'],['patient','不急着卖']]],
+  ['condition','成色',CONDITIONS.map(c=>[c.id,c.label])],
+  ['warranty','保修',[['true','在保'],['false','不在保']]],
+  ['fullBox','配件',[['true','齐全'],['false','不齐全']]],
+  ['functional','功能',[['true','正常'],['false','异常']]]
+];
+function resaleCorrections(text) {
+  const patch = {};
+  for (let clause of text.split(/[，,。；;！!？?\n]/)) {
+    if (/如果|假如|要是|是否|假设|算不算|不确定|可能|好像|吗|么|还是|不是.+新/.test(clause)) continue;
+    clause = clause.trim().replace(/^(?:不对|不正确|实际(?:上)?|更正|改为|改成|应该是|其实|是)[：:\s]*/, '');
+    const grade = clause.match(/^(?:成色(?:是|改为|改成)?\s*)?(99|95|90|80|70|九九|九五|九|八|七|9|8|7)(?:成)?新$/);
+    if (grade) patch.condition = ({'九九':'99','九五':'95','九':'90','八':'80','七':'70','9':'90','8':'80','7':'70'})[grade[1]] || grade[1];
+    if (/^(?:配件|附件)(?:都|很)?齐全$/.test(clause)) patch.fullBox = true;
+    if (/^(?:(?:配件|附件)不齐(?:全)?|缺(?:少)?配件|没有配件)$/.test(clause)) patch.fullBox = false;
+    if (/^(?:功能(?:都|完全)?正常|功能健全)$/.test(clause)) patch.functional = true;
+    if (/^(?:功能(?:异常|不正常|有故障)|无法开机|开不了机)$/.test(clause)) patch.functional = false;
+    if (/^(?:还|仍)?在保(?:修期)?(?:内)?$/.test(clause)) patch.warranty = true;
+    if (/^(?:(?:已|已经)?过保(?:了|修期)?|不在保(?:修期)?(?:内)?|保修(?:期)?已过)$/.test(clause)) patch.warranty = false;
+    if (/^(?:我)?不(?:着)?急(?:着)?(?:卖|出手|出售)?$/.test(clause)) patch.urgency = 'patient';
+    if (/^(?:我)?(?:着急|急着|急)(?:卖|出手|出售)?$/.test(clause)) patch.urgency = 'fast';
+    if (/^(?:出售节奏|紧急程度)(?:是|为)?一般$/.test(clause)) patch.urgency = 'normal';
+  }
+  return patch;
+}
+function resaleSummary(form) {
+  return resaleChoices.map(([key,label,options])=>label+'：'+options.find(([value])=>value===String(form[key]))[1]).join('，');
+}
+function resaleEditor(form) {
+  return resaleChoices.map(([key,label,choices])=>'<label class="field">'+label+'<select name="'+key+'">'+choices.map(([v,t])=>'<option value="'+v+'"'+(v===String(form[key])?' selected':'')+'>'+t+'</option>').join('')+'</select></label>').join('');
+}
+
 function openAssetDetail(id) {
   const a = state.assets.find(x => x.id === id);
   if (!a) return;
-  const warranty = !!(a.warrantyDate && a.warrantyDate >= today());
+  const saved=validResaleSettings(a.resaleSettings);
   assetDetail = {
     id,
-    form: {ageMonths: monthsSince(a.date), condition: '95', warranty, fullBox: false, functional: true, urgency: 'normal', keyword: a.name},
+    form: {...initialResaleForm(a),...saved},
     recognize: null,
-    chosen: '',
+    chosen: saved?.chosen || '',
     snapshot: null,
     price: null,
     hold: null,
@@ -3324,6 +3441,7 @@ function assetDetailMarkup() {
     + '<label><input type="checkbox" data-detail-flag="functional"' + (f.functional ? ' checked' : '') + '> 功能健全</label>'
     + '</div>'
     + '<div class="form-actions">'
+    + '<button class="button" data-action="asset-save-defaults">保存为此物品的默认设置</button>'
     + '<button class="button primary" data-action="asset-generate">' + (d.loading ? '生成中…' : '生成转卖建议 & 转卖文案') + '</button>'
     + '</div>'
     + '</section>'
@@ -5813,7 +5931,7 @@ function download(name,content,type){const url=URL.createObjectURL(new Blob([con
 function exportCSV(){const cell=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['日期','交易名称','收支类型','分类','金额（元）','币种','备注'],...[...state.transactions].sort(sortTx).map(t=>[t.date,t.title,t.type==='income'?'收入':'支出',t.category,(t.amount/100).toFixed(2),'CNY',t.note])];download(`来财账本-${today()}.csv`,'\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');}
 function parseAndRender(){try{const text=$('#natural-text').value;parsed=parseText(text);if(!parsed.length){$('#parse-results').innerHTML='<div class="notice amber" style="margin-top:20px">没有找到可确认的记录。试试“午饭28元，打车35元”，也可切换手动输入。</div>';return;}$('#parse-results').innerHTML=draftForm(parsed,'本地规则 · 非 AI',`已生成 ${parsed.length} 条草稿。规则可能遗漏信息，请核对原文和金额；无法解析的部分不会入账。`);}catch(e){toast(e.message);}}
 function startVoice(){if(recognition){recognition.stop();recognition=null;return;}const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){$('#voice-hint').textContent='当前浏览器不支持语音输入，请在下方直接输入文字。';return;}try{recognition=new Speech();recognition.lang='zh-CN';recognition.interimResults=false;recognition.continuous=false;recognition.onstart=()=>{$('.voice-button')?.classList.add('listening');if($('#voice-hint'))$('#voice-hint').textContent='正在聆听…再点一次停止';};recognition.onresult=e=>{if($('#natural-text'))$('#natural-text').value+=e.results[0][0].transcript;};recognition.onerror=e=>{if($('#voice-hint'))$('#voice-hint').textContent=e.error==='not-allowed'?'麦克风权限未获准，请使用文字输入。':'语音服务暂不可用，请直接输入文字。';};recognition.onend=()=>{recognition=null;$('.voice-button')?.classList.remove('listening');if($('#voice-hint')?.textContent.includes('聆听'))$('#voice-hint').textContent='录音结束，请核对文字并生成待确认记录';};recognition.start();}catch{recognition=null;toast('语音服务不可用，可以直接输入文字');}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;switch(action){case 'close':closeModal();break;case 'add-tx':txModal();break;case 'edit-tx':txModal('manual',id);break;case 'add-asset':assetModal();break;case 'edit-asset':assetModal(id);break;case 'asset-market':openAssetMarket(id);break;case 'item-assistant':openItemAssistant(id);break;case 'asset-detail':openAssetDetail(id,b.dataset.tab);break;case 'asset-generate':generateAssetAll();break;case 'asset-recognize':recognizeAssetModel();break;case 'asset-range-retry':retryAssetRange(id);break;case 'asset-copy':copyAssetListing(b.dataset.style);break;case 'market-query':queryMarket();break;case 'market-advice':askResaleAdvice();break;case 'market-listing-copy':copyListingText();break;case 'settings':case 'ledger':case 'assets':location.hash=action;break;case 'budget':budgetModal();break;case 'month-prev':case 'month-next':{const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(action==='month-prev'?-1:1),1));month=d.toISOString().slice(0,7);render();break;}case 'chart-week':chartMode='week';render();break;case 'chart-month':chartMode='month';render();break;case 'reminders':openModal('一些值得记住的小事','未来30天内的退货与保修期限。仅站内提醒，不会发送通知。',renderReminders());break;case 'depreciation':openModal('估值，算给你看','这是帮助整理物品的估算，不是市场报价。',`<div class="value-explanation">当前估值 = 购买价 −（购买价 − 预计残值）× 已使用天数 ÷（使用年限 × 365）<br><br>估值最低为残值，不因未来购买日期增加；已售出和已回收物品不计入当前持有估值。<br><br>手动二手参考价独立展示，不改变折旧估值。实际成交价取决于成色、供需和平台情况。</div>`);break;case 'parse-text':parseAndRender();break;case 'parse-ai':parseWithAI();break;case 'voice-start':startVoice();break;case 'export-csv':exportCSV();break;case 'export-json':download(`来财备份-${today()}.json`,JSON.stringify(state,null,2),'application/json');break;case 'reset':confirmModal('重新开始示例体验？','这会覆盖当前浏览器内的全部账目、物品、预算和自选设置。建议先在设置页导出备份。','confirm-reset');break;case 'confirm-reset':state=seed();persist();closeModal();render();toast('已恢复示例数据');break;case 'delete-tx':confirmModal('删除这笔记录？','账本与统计会同步更新。已关联物品会保留，原交易关联将解除。','confirm-delete-tx',id);break;case 'confirm-delete-tx':state.transactions=state.transactions.filter(t=>t.id!==id);state.assets.forEach(a=>{if(a.txId===id)a.txId='';});persist();closeModal();render();toast('记录已删除');break;case 'delete-asset':confirmModal('删除这件物品？','物品与提醒会删除，关联的原始消费记录会保留。','confirm-delete-asset',id);break;case 'confirm-delete-asset':state.assets=state.assets.filter(a=>a.id!==id);persist();closeModal();render();toast('物品已删除');break;case 'news-live':newsTab='live';render();break;case 'news-related':newsTab='related';render();break;case 'news-knowledge':newsTab='knowledge';render();break;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;switch(action){case 'close':closeModal();break;case 'add-tx':txModal();break;case 'edit-tx':txModal('manual',id);break;case 'add-asset':assetModal();break;case 'edit-asset':assetModal(id);break;case 'asset-market':openAssetMarket(id);break;case 'item-assistant':openItemAssistant(id);break;case 'asset-detail':openAssetDetail(id,b.dataset.tab);break;case 'asset-save-defaults':saveDetailDefaults();break;case 'asset-generate':generateAssetAll();break;case 'asset-recognize':recognizeAssetModel();break;case 'asset-range-retry':retryAssetRange(id);break;case 'asset-copy':copyAssetListing(b.dataset.style);break;case 'market-query':queryMarket();break;case 'market-advice':askResaleAdvice();break;case 'market-listing-copy':copyListingText();break;case 'settings':case 'ledger':case 'assets':location.hash=action;break;case 'budget':budgetModal();break;case 'month-prev':case 'month-next':{const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(action==='month-prev'?-1:1),1));month=d.toISOString().slice(0,7);render();break;}case 'chart-week':chartMode='week';render();break;case 'chart-month':chartMode='month';render();break;case 'reminders':openModal('一些值得记住的小事','未来30天内的退货与保修期限。仅站内提醒，不会发送通知。',renderReminders());break;case 'depreciation':openModal('估值，算给你看','这是帮助整理物品的估算，不是市场报价。',`<div class="value-explanation">当前估值 = 购买价 −（购买价 − 预计残值）× 已使用天数 ÷（使用年限 × 365）<br><br>估值最低为残值，不因未来购买日期增加；已售出和已回收物品不计入当前持有估值。<br><br>手动二手参考价独立展示，不改变折旧估值。实际成交价取决于成色、供需和平台情况。</div>`);break;case 'parse-text':parseAndRender();break;case 'parse-ai':parseWithAI();break;case 'voice-start':startVoice();break;case 'export-csv':exportCSV();break;case 'export-json':download(`来财备份-${today()}.json`,JSON.stringify(state,null,2),'application/json');break;case 'reset':confirmModal('重新开始示例体验？','这会覆盖当前浏览器内的全部账目、物品、预算和自选设置。建议先在设置页导出备份。','confirm-reset');break;case 'confirm-reset':state=seed();persist();closeModal();render();toast('已恢复示例数据');break;case 'delete-tx':confirmModal('删除这笔记录？','账本与统计会同步更新。已关联物品会保留，原交易关联将解除。','confirm-delete-tx',id);break;case 'confirm-delete-tx':state.transactions=state.transactions.filter(t=>t.id!==id);state.assets.forEach(a=>{if(a.txId===id)a.txId='';});persist();closeModal();render();toast('记录已删除');break;case 'delete-asset':confirmModal('删除这件物品？','物品与提醒会删除，关联的原始消费记录会保留。','confirm-delete-asset',id);break;case 'confirm-delete-asset':state.assets=state.assets.filter(a=>a.id!==id);persist();closeModal();render();toast('物品已删除');break;case 'news-live':newsTab='live';render();break;case 'news-related':newsTab='related';render();break;case 'news-knowledge':newsTab='knowledge';render();break;
 case 'account':openAccountEntry();break;
 case 'login':loginModal();break;
 case 'send-code':doSendCode();break;
@@ -5827,7 +5945,13 @@ case 'import-merge':{if(!importPayload)break;try{localStorage.setItem('laicai.ba
 case 'import-replace':{if(!importPayload)break;try{localStorage.setItem('laicai.backup.v1',JSON.stringify({at:new Date().toISOString(),state}));}catch{}state=importPayload.state;importPayload=null;persist();closeModal();render();toast('已覆盖导入');break;}
 case 'market-refresh':marketKey='';if(quoteLoader&&quoteLoader.reset)quoteLoader.reset();render();break;case 'watchlist':openModal('留意你关心的市场','这里只管理演示自选；不代表真实持仓，不会发起交易。',`<form id="watchlist-form">${markets.map(m=>`<label class="check-label" style="padding:15px 0;border-bottom:1px solid var(--line)"><input type="checkbox" name="watch" value="${m.id}" ${state.watchlist.includes(m.id)?'checked':''}><span>${m.name}<small style="display:block;color:#9caa8d;font-size:10px;margin-top:5px">${m.code} · ${m.sector}</small></span></label>`).join('')}<div class="form-actions"><button class="button primary" type="submit">保存自选</button></div></form>`);break;case 'recognize-receipt':recognizeReceipt();break;case 'remove-receipt':removeReceiptAt(Number(id));break;case 'clear-receipt':clearReceipts();break;case 'vision-settings':location.hash='settings';closeModal();render();break;case 'vision-test':testVision();break;case 'vision-clear':visionCfg={...visionCfg,key:''};saveVisionCfg();render();toast('已清除本地保存的 API Key');break;default:if(action.startsWith('entry-'))txModal(action.slice(6));}});
 document.addEventListener('submit',e=>{const form=e.target;if(!['tx-form','asset-form','budget-form','parsed-form','watchlist-form','vision-form','login-form'].includes(form.id))return;e.preventDefault();try{if(form.id==='tx-form'){const data=readTx(form),existing=state.transactions.find(t=>t.id===editTxId);
-if(!existing&&state.transactions.some(t=>t.title===data.title&&t.amount===data.amount&&t.date===data.date&&t.type===data.type))throw Error('存在同名、同金额、同日期的记录，请先检查账本，避免重复记账。');const tx={...data,id:existing?.id||createId()};const link=new FormData(form).has('asset');if(link&&data.type!=='expense')throw Error('只能将支出关联为购入物品');if(existing)state.transactions=state.transactions.map(t=>t.id===existing.id?tx:t);else state.transactions.unshift(tx);persist();closeModal();render();toast('记录已保存到此浏览器');if(link)assetModal('',tx);}else if(form.id==='asset-form'){const f=new FormData(form),price=toCents(f.get('price')),residual=Number(f.get('residual'))===0?0:toCents(f.get('residual')),life=Number(f.get('life')),date=String(f.get('date'));if(residual>price)throw Error('预计残值不能高于购买价格');if(life<.5||life>100)throw Error('使用年限需在0.5至100年之间');if(date>today())throw Error('购买日期不能晚于今天');for(const k of ['returnDate','warrantyDate'])if(f.get(k)&&f.get(k)<date)throw Error('退货或保修截止日不能早于购买日期');const a={id:form.dataset.id||createId(),txId:form.dataset.tx||'',name:String(f.get('name')).trim(),category:String(f.get('category')),emoji:f.get('emoji')==='auto'?classifyAsset(String(f.get('name'))).icon:String(f.get('emoji')),price,residual,life,date,returnDate:String(f.get('returnDate')),warrantyDate:String(f.get('warrantyDate')),status:String(f.get('status')),note:String(f.get('note')).trim(),resale:f.get('resale')===''?null:Number(f.get('resale'))===0?0:toCents(f.get('resale'))};if(!a.name)throw Error('请填写物品名称');if(form.dataset.categoryManual!=='1'&&(!form.dataset.id||form.dataset.nameChanged==='1'))a.category=classifyAsset(a.name,a.category).category;if(state.assets.some(x=>x.id===a.id))state.assets=state.assets.map(x=>x.id===a.id?a:x);else state.assets.push(a);persist();closeModal();render();toast('物品已保存，提醒已同步更新');}else if(form.id==='budget-form'){state.budget=toCents(new FormData(form).get('budget'));persist();closeModal();render();toast('月度预算已更新');}else if(form.id==='parsed-form'){const f=new FormData(form);const rows=parsed.map((t,i)=>{const title=String(f.get(`title-${i}`)).trim();if(!title)throw Error('请填写每一笔的交易名称');const category=String(f.get(`category-${i}`)||'');const currency=normalizeCurrency(f.get(`currency-${i}`)),originalAmount=toCents(f.get(`amount-${i}`)),rate=isForeign(currency)?Number(f.get(`rate-${i}`)):1;return {...t,currency,originalAmount,rate,title,amount:convertToCNY(originalAmount,rate),date:String(f.get(`date-${i}`)),type:String(f.get(`type-${i}`)),category,note:String(f.get(`note-${i}`)||t.note||'').trim().slice(0,160)};});const seen=new Set(state.transactions.map(t=>[t.title,t.amount,t.date,t.type].join('|')));for(const t of rows){const key=[t.title,t.amount,t.date,t.type].join('|');if(seen.has(key))throw Error('发现重复记录，请检查账本或修改草稿，避免重复入账。');seen.add(key);}state.transactions.unshift(...rows);persist();closeModal();render();toast(`已保存 ${rows.length} 笔记录`);}else if(form.id==='watchlist-form'){state.watchlist=new FormData(form).getAll('watch');persist();closeModal();marketKey='';render();toast('自选已更新');}else if(form.id==='login-form'){doVerify();}else if(form.id==='vision-form'){const cfg=collectVisionCfg();if(!(cfg.baseUrl.startsWith('http://')||cfg.baseUrl.startsWith('https://')))throw Error('接口地址需以 http:// 或 https:// 开头');if(!cfg.model)throw Error('请填写模型名称');if(!cfg.key)throw Error('请填写 API Key');visionCfg=cfg;saveVisionCfg();render();toast('识图配置已保存，可以去“记一笔”里上传图片了');}}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}});
+if(!existing&&state.transactions.some(t=>t.title===data.title&&t.amount===data.amount&&t.date===data.date&&t.type===data.type))throw Error('存在同名、同金额、同日期的记录，请先检查账本，避免重复记账。');const tx={...data,id:existing?.id||createId()};const link=new FormData(form).has('asset');if(link&&data.type!=='expense')throw Error('只能将支出关联为购入物品');if(existing)state.transactions=state.transactions.map(t=>t.id===existing.id?tx:t);else state.transactions.unshift(tx);persist();closeModal();render();toast('记录已保存到此浏览器');if(link)assetModal('',tx);}else if(form.id==='asset-form'){const f=new FormData(form),price=toCents(f.get('price')),residual=Number(f.get('residual'))===0?0:toCents(f.get('residual')),life=Number(f.get('life')),date=String(f.get('date'));if(residual>price)throw Error('预计残值不能高于购买价格');if(life<.5||life>100)throw Error('使用年限需在0.5至100年之间');if(date>today())throw Error('购买日期不能晚于今天');for(const k of ['returnDate','warrantyDate'])if(f.get(k)&&f.get(k)<date)throw Error('退货或保修截止日不能早于购买日期');const a={id:form.dataset.id||createId(),txId:form.dataset.tx||'',name:String(f.get('name')).trim(),category:String(f.get('category')),emoji:f.get('emoji')==='auto'?classifyAsset(String(f.get('name'))).icon:String(f.get('emoji')),price,residual,life,date,returnDate:String(f.get('returnDate')),warrantyDate:String(f.get('warrantyDate')),status:String(f.get('status')),note:String(f.get('note')).trim(),resale:f.get('resale')===''?null:Number(f.get('resale'))===0?0:toCents(f.get('resale'))};const oldAsset=state.assets.find(x=>x.id===a.id);
+if(oldAsset?.resaleSettings){
+  a.resaleSettings={...oldAsset.resaleSettings};
+  if(oldAsset.name!==a.name){a.resaleSettings.keyword=a.name;a.resaleSettings.chosen='';}
+  if(oldAsset.warrantyDate!==a.warrantyDate){a.resaleSettings.warranty=!!a.warrantyDate&&a.warrantyDate>=today();a.resaleSettings.confirmed=false;}
+}
+if(!a.name)throw Error('请填写物品名称');if(form.dataset.categoryManual!=='1'&&(!form.dataset.id||form.dataset.nameChanged==='1'))a.category=classifyAsset(a.name,a.category).category;if(state.assets.some(x=>x.id===a.id))state.assets=state.assets.map(x=>x.id===a.id?a:x);else state.assets.push(a);persist();closeModal();render();toast('物品已保存，提醒已同步更新');}else if(form.id==='budget-form'){state.budget=toCents(new FormData(form).get('budget'));persist();closeModal();render();toast('月度预算已更新');}else if(form.id==='parsed-form'){const f=new FormData(form);const rows=parsed.map((t,i)=>{const title=String(f.get(`title-${i}`)).trim();if(!title)throw Error('请填写每一笔的交易名称');const category=String(f.get(`category-${i}`)||'');const currency=normalizeCurrency(f.get(`currency-${i}`)),originalAmount=toCents(f.get(`amount-${i}`)),rate=isForeign(currency)?Number(f.get(`rate-${i}`)):1;return {...t,currency,originalAmount,rate,title,amount:convertToCNY(originalAmount,rate),date:String(f.get(`date-${i}`)),type:String(f.get(`type-${i}`)),category,note:String(f.get(`note-${i}`)||t.note||'').trim().slice(0,160)};});const seen=new Set(state.transactions.map(t=>[t.title,t.amount,t.date,t.type].join('|')));for(const t of rows){const key=[t.title,t.amount,t.date,t.type].join('|');if(seen.has(key))throw Error('发现重复记录，请检查账本或修改草稿，避免重复入账。');seen.add(key);}state.transactions.unshift(...rows);persist();closeModal();render();toast(`已保存 ${rows.length} 笔记录`);}else if(form.id==='watchlist-form'){state.watchlist=new FormData(form).getAll('watch');persist();closeModal();marketKey='';render();toast('自选已更新');}else if(form.id==='login-form'){doVerify();}else if(form.id==='vision-form'){const cfg=collectVisionCfg();if(!(cfg.baseUrl.startsWith('http://')||cfg.baseUrl.startsWith('https://')))throw Error('接口地址需以 http:// 或 https:// 开头');if(!cfg.model)throw Error('请填写模型名称');if(!cfg.key)throw Error('请填写 API Key');visionCfg=cfg;saveVisionCfg();render();toast('识图配置已保存，可以去“记一笔”里上传图片了');}}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}});
 document.addEventListener('input',e=>{if(e.target.id==='tx-search'){txSearch=e.target.value;$('#ledger-body').innerHTML=transactionTable(filteredTx());$('#tx-count').textContent=filteredTx().length+' 笔';}if(e.target.id==='asset-search'){assetSearch=e.target.value;$('#asset-grid').innerHTML=assetCards();}});
 document.addEventListener('change',e=>{const id=e.target.id;if(id==='import-file'){importBackupFile(e.target.files[0]);e.target.value='';}if(id==='month-filter'&&e.target.value){month=e.target.value;render();}if(id==='type-filter'){txType=e.target.value;render();}if(id==='category-filter'){txCategory=e.target.value;render();}if(id==='asset-status'){assetStatus=e.target.value;render();}if(id==='receipt-input'){handleReceipt(e.target.files);e.target.value='';}if(id==='vision-provider'){const p=presetFor(e.target.value),base=$('#vision-base'),model=$('#vision-model');if(base&&p.baseUrl)base.value=p.baseUrl;if(model)model.value=p.models[0]||'';}});
 document.addEventListener('dragover',e=>{const z=e.target&&e.target.closest?e.target.closest('#upload-zone'):null;if(z){e.preventDefault();z.classList.add('dragover');}});
