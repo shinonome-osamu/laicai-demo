@@ -1025,7 +1025,60 @@ function visionTuning(cfg, options = {}) {
 }
 
 function visionEndpoint(cfg) {
-  return String(cfg.baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
+  let url;
+  try { url = new URL(cfg.baseUrl); } catch {
+    throw Error('请输入完整的接口地址，例如 https://openrouter.ai/api/v1。');
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw Error('请填写 HTTP 或 HTTPS 接口地址，地址栏无需包含密钥、参数或片段。');
+  }
+  if (location.protocol === 'https:' && url.protocol === 'http:' && !['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
+    throw Error('当前页面使用 HTTPS，请填写服务商的 HTTPS 接口地址。');
+  }
+  const path = url.pathname.replace(/\/+$/, '');
+  url.pathname = path.endsWith('/chat/completions') ? path : path + '/chat/completions';
+  return url.href;
+}
+
+async function requestVisionChat(cfg, messages, tune, timeoutMs = 90000) {
+  if (!cfg.key) throw Error('请先填写 API Key。');
+  if (!cfg.model) throw Error('请先填写模型名称。');
+  const endpoint = visionEndpoint(cfg);
+  const request = {model:cfg.model,messages,max_tokens:tune.maxTokens};
+  if (tune.reasoningEffort) request.reasoning_effort = tune.reasoningEffort;
+  if (tune.temperature !== null) request.temperature = tune.temperature;
+  let response, text;
+  try {
+    response = await fetch(endpoint, {
+      method:'POST', signal:AbortSignal.timeout(timeoutMs),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.key},
+      body:JSON.stringify(request)
+    });
+    text = await response.text();
+  } catch (error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      throw Error('AI 请求超时（'+timeoutMs/1000+' 秒），请稍后重试。');
+    }
+    if (!(error instanceof TypeError)) throw error;
+    const host = new URL(endpoint).host;
+    if (location.protocol === 'file:') throw Error('本地文件未能连接 '+host+'。请从 HTTPS 网页或本机网页服务器打开来财后重试。');
+    if (navigator.onLine === false) throw Error('浏览器当前离线，请恢复网络后重试。');
+    throw Error('浏览器未收到 '+host+' 的响应。请检查当前网络能否访问该服务，以及服务商是否允许此网页跨域调用。');
+  }
+
+  let body;
+  try { body = JSON.parse(text); } catch {}
+  if (!response.ok || body?.error) {
+    const status = !response.ok ? response.status : (body.error.code || '错误');
+    const msg = body?.error?.message || body?.message;
+    const hints = {401:'请检查此服务商的 API Key。',403:'服务商拒绝了请求，请检查密钥权限、访问地区和模型可用性。',404:'请核对接口地址和模型名称。',429:'请检查账户额度和请求频率。'};
+    const detail = typeof msg === 'string' ? msg.split(cfg.key).join('[已隐藏]').slice(0,220) : '';
+    throw Error(['接口返回 '+status, hints[status], detail].filter(Boolean).join(' · '));
+  }
+  if (!Array.isArray(body?.choices) || !body.choices[0]?.message) {
+    throw Error('接口有响应，但未返回 OpenAI 兼容的模型消息，请检查接口地址。');
+  }
+  return body.choices[0];
 }
 
 const CATEGORY_HINTS = [
@@ -5409,7 +5462,7 @@ function renderMarketOnly(){
   const el=$('#main');
   if(el){const notice=el.querySelector('[data-file-notice]');el.innerHTML=marketPage();if(notice)el.prepend(notice);}
 }
-function settingsPage(){const t=totals(monthRows());return `${heading('按你的方式，慢慢来。','管理预算与数据，了解这份账本的边界。')}<div class="settings-grid"><section class="panel"><div class="panel-head"><h2>本月预算</h2><button class="text-button" data-action="budget">调整 ${icon('edit',13)}</button></div><div class="stat-value">¥ ${money(state.budget,0)}</div><div class="progress"><span style="width:${t.expense/state.budget*100}%"></span></div><div class="budget-detail">当前查看 ${month}，已支出 ¥${money(t.expense)}<br>剩余 ¥${money(state.budget-t.expense)} · 月度预算为统一设置</div><div class="setting-row"><div><strong>默认币种</strong><small>默认人民币；支持人民币与 12 种外币。外币保留原币金额和汇率，折合人民币后统计。</small></div><select id="default-currency" aria-label="默认交易币种">${currencyOptions(state.preferences?.defaultCurrency||'CNY')}</select></div><div class="setting-row"><div><strong>日期与提醒</strong><small>Asia/Shanghai · 到期提醒在站内展示</small></div><span class="status-label">本地日期计算</span></div><div class="setting-row"><div><strong>到期浏览器通知</strong><small>退货 / 保修 7 天内到期时提醒一次，需要浏览器授权。</small></div><button class="button small" data-action="notif">${notificationLabel(window)}</button></div></section><section class="panel"><div class="panel-head"><h2>数据与备份</h2>${icon('wallet',17)}</div><div class="setting-row"><div><strong>浏览器本地保存</strong><small>刷新后保留；换设备、无痕浏览或清除浏览器数据后不会同步。</small></div><span class="status-label">${storageOK?'可用':'不可用'}</span></div><div class="setting-row"><div><strong>完整数据备份</strong><small>导出账目、物品和预算的 JSON 文件。</small></div><button class="button small" data-action="export-json">${icon('download',13)} 导出</button></div><div class="setting-row"><div><strong>导入备份</strong><small>从 JSON 备份恢复，可合并或覆盖。</small></div><input type="file" id="import-file" accept="application/json,.json" hidden aria-label="选择备份文件"><button class="button small" data-action="import-json">导入</button></div><div class="setting-row"><div><strong>交易账本导出</strong><small>导出全部月份的 CSV，可在表格软件中打开。</small></div><button class="button small" data-action="export-csv">导出 CSV</button></div><div class="setting-row"><div><strong>重新体验示例</strong><small>覆盖当前浏览器中的全部修改，请先备份。</small></div><button class="button small danger" data-action="reset">重置</button></div></section>${accountPanel()}${visionPanel()}<section class="panel"><div class="panel-head"><h2>服务连接状态</h2><span class="tag">诚实的演示模式</span></div>${[['云端同步',cloudUser?'已登录':'未登录',cloudUser?'可上传 / 恢复账目':'登录后可跨设备找回'],['AI 识图 / 口语理解',visionReady(visionCfg)?'已配置':'未配置',visionReady(visionCfg)?'调用 '+visionCfg.model+' 生成草稿，不会自动入账':'在“设置 → AI 服务配置”填写接口、模型和 API Key，识图与文字理解共用'],['语音输入','浏览器能力','依赖浏览器支持，可能使用浏览器供应商服务'],['行情','腾讯行情','实时，可能延迟'],['快讯','新浪财经','实时，可能延迟'],['二手价格','未接入','转卖建议为本地估算']].map(([a,b,c])=>`<div class="setting-row"><div><strong>${a}</strong><small>${c}</small></div><span class="status-label off">${b}</span></div>`).join('')}</section><section class="panel"><div class="panel-head"><h2>关于来财</h2>${icon('leaf',19)}</div><h2 style="font-size:22px;font-weight:500;line-height:1.7;margin:25px 0">把每一笔花费，<br>变成更明白的生活。</h2><p class="modal-description">Lai Cai 是连接日常记账与物品生命周期的个人财务助手。本版用于产品体验与课程演示，后续可以接入真实数据库、识别服务与数据来源。</p><p class="panel-note">版本 0.6.0 · Local-first<br>初始账目和物品为演示样本。截图只在你点击识别时发送给你自己配置的模型服务商，应用本身不上传、不保存图片。请避免在共享设备上保存 API Key。</p></section></div>`;}
+function settingsPage(){const t=totals(monthRows());return `${heading('按你的方式，慢慢来。','管理预算与数据，了解这份账本的边界。')}<div class="settings-grid"><section class="panel"><div class="panel-head"><h2>本月预算</h2><button class="text-button" data-action="budget">调整 ${icon('edit',13)}</button></div><div class="stat-value">¥ ${money(state.budget,0)}</div><div class="progress"><span style="width:${t.expense/state.budget*100}%"></span></div><div class="budget-detail">当前查看 ${month}，已支出 ¥${money(t.expense)}<br>剩余 ¥${money(state.budget-t.expense)} · 月度预算为统一设置</div><div class="setting-row"><div><strong>默认币种</strong><small>默认人民币；支持人民币与 12 种外币。外币保留原币金额和汇率，折合人民币后统计。</small></div><select id="default-currency" aria-label="默认交易币种">${currencyOptions(state.preferences?.defaultCurrency||'CNY')}</select></div><div class="setting-row"><div><strong>日期与提醒</strong><small>Asia/Shanghai · 到期提醒在站内展示</small></div><span class="status-label">本地日期计算</span></div><div class="setting-row"><div><strong>到期浏览器通知</strong><small>退货 / 保修 7 天内到期时提醒一次，需要浏览器授权。</small></div><button class="button small" data-action="notif">${notificationLabel(window)}</button></div></section><section class="panel"><div class="panel-head"><h2>数据与备份</h2>${icon('wallet',17)}</div><div class="setting-row"><div><strong>浏览器本地保存</strong><small>刷新后保留；换设备、无痕浏览或清除浏览器数据后不会同步。</small></div><span class="status-label">${storageOK?'可用':'不可用'}</span></div><div class="setting-row"><div><strong>完整数据备份</strong><small>导出账目、物品和预算的 JSON 文件。</small></div><button class="button small" data-action="export-json">${icon('download',13)} 导出</button></div><div class="setting-row"><div><strong>导入备份</strong><small>从 JSON 备份恢复，可合并或覆盖。</small></div><input type="file" id="import-file" accept="application/json,.json" hidden aria-label="选择备份文件"><button class="button small" data-action="import-json">导入</button></div><div class="setting-row"><div><strong>交易账本导出</strong><small>导出全部月份的 CSV，可在表格软件中打开。</small></div><button class="button small" data-action="export-csv">导出 CSV</button></div><div class="setting-row"><div><strong>重新体验示例</strong><small>覆盖当前浏览器中的全部修改，请先备份。</small></div><button class="button small danger" data-action="reset">重置</button></div></section>${accountPanel()}${visionPanel()}<section class="panel"><div class="panel-head"><h2>服务连接状态</h2><span class="tag">诚实的演示模式</span></div>${[['云端同步',cloudUser?'已登录':'未登录',cloudUser?'可上传 / 恢复账目':'登录后可跨设备找回'],['AI 识图 / 口语理解',visionReady(visionCfg)?'已配置':'未配置',visionReady(visionCfg)?'调用 '+visionCfg.model+' 生成草稿，不会自动入账':'在“设置 → AI 服务配置”填写接口、模型和 API Key，识图与文字理解共用'],['语音输入','浏览器能力','依赖浏览器支持，可能使用浏览器供应商服务'],['行情','腾讯行情','实时，可能延迟'],['快讯','新浪财经','实时，可能延迟'],['二手价格','转转','结合转转行情与物品状态生成建议']].map(([a,b,c])=>`<div class="setting-row"><div><strong>${a}</strong><small>${c}</small></div><span class="status-label off">${b}</span></div>`).join('')}</section><section class="panel"><div class="panel-head"><h2>关于来财</h2>${icon('leaf',19)}</div><h2 style="font-size:22px;font-weight:500;line-height:1.7;margin:25px 0">把每一笔花费，<br>变成更明白的生活。</h2><p class="modal-description">Lai Cai 是连接日常记账与物品生命周期的个人财务助手。本版用于产品体验与课程演示，后续可以接入真实数据库、识别服务与数据来源。</p><p class="panel-note">版本 0.6.0 · Local-first<br>初始账目和物品为演示样本。截图只在你点击识别时发送给你自己配置的模型服务商，应用本身不上传、不保存图片。请避免在共享设备上保存 API Key。</p></section></div>`;}
 function imageModalBody(){
   const ready=visionReady(visionCfg);
   const hint=ready
@@ -5585,29 +5638,17 @@ async function chatJson(messages,tune){
   }
 }
 async function callChat(messages,tune){
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),90000);
-  const request={model:visionCfg.model,messages,max_tokens:tune.maxTokens};
-  if(tune.reasoningEffort)request.reasoning_effort=tune.reasoningEffort;
-  if(tune.temperature!==null)request.temperature=tune.temperature;
-  try{
-    const res=await fetch(visionEndpoint(visionCfg),{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+visionCfg.key},body:JSON.stringify(request)});
-    const text=await res.text();
-    let body=null;try{body=JSON.parse(text);}catch{}
-    if(!res.ok){const msg=body&&body.error&&body.error.message?body.error.message:(body&&body.message?body.message:text.slice(0,160));throw Error('接口返回 '+res.status+'：'+(msg||'请检查配置'));}
-    if(!body)throw Error('接口返回的不是 JSON，请确认地址是 OpenAI 兼容的 /chat/completions');
-    const choice=body.choices&&body.choices[0]?body.choices[0]:null,msg=choice&&choice.message?choice.message:null;
-    const raw=msg?(Array.isArray(msg.content)?msg.content.map(x=>x.text||'').join(''):msg.content):'';
-    try{return parseModelJson(raw);}
-    catch(err){
-      if(msg&&msg.reasoning_content){try{return parseModelJson(msg.reasoning_content);}catch{}}
-      if(choice&&choice.finish_reason==='length')throw Error('模型的输出被截断了（思考占满了长度），请再试一次或换更小的截图');
-      throw err;
+  const choice = await requestVisionChat(visionCfg, messages, tune);
+  const msg = choice.message;
+  const raw = Array.isArray(msg.content) ? msg.content.map(x => x.text || '').join('') : msg.content;
+  try { return parseModelJson(raw); }
+  catch (error) {
+    if (msg.reasoning_content) {
+      try { return parseModelJson(msg.reasoning_content); } catch {}
     }
-  }catch(err){
-    if(err.name==='AbortError')throw Error('请求超时（90 秒），请检查网络后重试');
-    if(err instanceof TypeError)throw Error('连不上接口：请检查接口地址与网络。用 file:// 打开时若被拦截，可改用本地服务器。');
-    throw err;
-  }finally{clearTimeout(timer);}
+    if (choice.finish_reason === 'length') throw Error('模型的输出被截断了（思考占满了长度），请再试一次或换更小的截图');
+    throw error;
+  }
 }
 async function callVision(images){
   const tune=visionTuning(visionCfg);
@@ -5705,19 +5746,23 @@ function collectVisionCfg(){
   return normalizeVisionConfig({modelConfigVersion:2,provider:f?f.get('provider'):visionCfg.provider,baseUrl:f?f.get('baseUrl'):visionCfg.baseUrl,model:f?f.get('model'):visionCfg.model,key:key||visionCfg.key,autoSave:f?!!f.get('autoSave'):visionCfg.autoSave});
 }
 async function testVision(){
-  const box=$('#vision-error'),cfg=collectVisionCfg(),tune=visionTuning(cfg);
-  const say=(msg,color)=>{if(box){box.textContent=msg;box.style.color=color||'';}};
+  const box = $('#vision-error'), button = document.querySelector('[data-action="vision-test"]');
+  if (!box || button?.disabled) return;
+  const cfg = collectVisionCfg();
+  const say = (message, color) => { box.textContent = message; box.style.color = color; };
+  if (button) button.disabled = true;
   say('正在连接…','var(--muted)');
-  try{
-    if(!cfg.key)throw Error('请先填写 API Key');
-    const res=await fetch(visionEndpoint(cfg),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.key},body:JSON.stringify({model:cfg.model,messages:[{role:'user',content:'只回复 OK'}],max_tokens:tune.maxTokens>8?32:8,...(tune.reasoningEffort?{reasoning_effort:tune.reasoningEffort}:{}),...(tune.temperature===null?{}:{temperature:0})})});
-    const text=await res.text();
-    let body=null;try{body=JSON.parse(text);}catch{}
-    if(!res.ok){const msg=body&&body.error&&body.error.message?body.error.message:text.slice(0,160);throw Error('接口返回 '+res.status+'：'+msg);}
-    const ok=!!(body&&body.choices&&body.choices.length);
-    say(ok?'连接成功：'+cfg.model+' 已响应，可以回“记一笔”上传截图了。':'接口有响应，但返回格式不像 OpenAI 兼容接口，请确认地址。',ok?'var(--green)':'var(--amber)');
-  }catch(e){
-    say(e.name==='TypeError'?'连不上接口：检查地址与网络；file:// 打开时可能被跨域拦截。':(e.message||'连接失败'),'var(--red)');
+  try {
+    const tune = {...visionTuning(cfg),maxTokens:256};
+    const choice = await requestVisionChat(cfg,[{role:'user',content:'只用一行回复 OK'}],tune,30000);
+    const content = choice.message.content;
+    const replied = typeof content === 'string' ? content.trim() : Array.isArray(content) && content.some(part => part?.text?.trim());
+    if (!replied) throw Error('服务已连接，但模型未返回可读文字。请检查模型配置后重试。');
+    say('连接成功 · '+cfg.model+' 已返回文字。','var(--green)');
+  } catch (error) {
+    say(error.message || '连接失败','var(--red)');
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 let importPayload=null;
