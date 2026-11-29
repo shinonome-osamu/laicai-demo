@@ -3202,13 +3202,22 @@ async function openItemAssistant(id) {
  const asset=state.assets.find(x=>x.id===id);if(!asset)return;
  const item={model:String(asset.modelName||asset.name||'').slice(0,120)};
  if(asset.returnDate)item.deadline=asset.returnDate;if(asset.warrantyDate)item.warrantyEnd=asset.warrantyDate;
- const full=new URL('https://udify.app/chat/An3YZhWDCZIfpF3A');full.searchParams.set('item_context',JSON.stringify(item));
- openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>这次我们聊 ${esc(item.model)}。你想了解转卖行情，还是查看已记录的截止日期？请告诉我实际物况。</p></div></div><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：我想卖二手，95新，配件齐全，功能正常"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在新标签页打开助手</a></div>`,true);
+ const yuan = cents => cents == null || cents === '' ? '' : String(cents / 100) + ' 元';
+ const profile = Object.fromEntries(Object.entries({
+   '名称': asset.name, '购买价格': yuan(asset.price), '购买日期': asset.date,
+   '分类': asset.category, '状态': asset.status, '预计使用年限': asset.life == null ? '' : asset.life + ' 年',
+   '预计残值': yuan(asset.residual), '二手参考价': yuan(asset.resale),
+   '退货截止日': asset.returnDate, '保修截止日': asset.warrantyDate,
+   '图标': asset.emoji, '备注': asset.note
+ }).filter(([, value]) => value !== '' && value != null));
+ const firstMessage = question => JSON.stringify({source:'managed_item',profile,question});
+ const full=new URL('https://udify.app/chat/An3YZhWDCZIfpF3A');full.searchParams.set('item_context',JSON.stringify({...item,profile}));
+ openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>这次我们聊 ${esc(item.model)}。已带入管理物品中的资料。你想了解什么？</p></div></div><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：我想卖二手，95新，配件齐全，功能正常"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在新标签页打开助手</a></div>`,true);
  const root=document.querySelector('.item-chat'),log=root.querySelector('.item-chat-log'),form=root.querySelector('form'),input=root.querySelector('textarea'),button=form.querySelector('button'),error=root.querySelector('.item-chat-error');
  const session=crypto.randomUUID();let token='',busy=false;
  const add=(role,text)=>{const row=document.createElement('div');row.className='item-chat-message '+role;row.innerHTML='<small>'+(role==='user'?'你':'来财')+'</small>'+(role==='user'?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':renderGrowthText(text));log.append(row);log.scrollTop=log.scrollHeight;};
- form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!input.value.trim())return;const query=input.value.trim();busy=true;button.disabled=true;error.textContent='';add('user',query);input.value='';button.textContent='正在回复…';
- try{const response=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,token,item,query})});let result;try{result=await response.json();}catch{throw Error('助手服务尚未连接，请使用下方新标签页入口。');}if(!response.ok||!result.answer)throw Error(result.error||'助手暂时无法回答，请稍后再试。');token=result.token;add('assistant',result.answer);}
+ form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!input.value.trim())return;const query=input.value.trim();const payloadQuery=token?query:firstMessage(query);if(payloadQuery.length>2000){error.textContent='本条消息过长，请缩短后发送。';return;}busy=true;button.disabled=true;error.textContent='';add('user',query);input.value='';button.textContent='正在回复…';
+ try{const response=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,token,item,query:payloadQuery})});let result;try{result=await response.json();}catch{throw Error('助手服务尚未连接，请使用下方新标签页入口。');}if(!response.ok||!result.answer)throw Error(result.error||'助手暂时无法回答，请稍后再试。');token=result.token;add('assistant',result.answer);}
  catch(e){error.textContent=e.message;input.value=query;}finally{busy=false;button.disabled=false;button.innerHTML='发送 '+icon('arrow',14);if(root.isConnected)input.focus();}});
 }
 
