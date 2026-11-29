@@ -3067,7 +3067,7 @@ function rangeCell(a) {
   const r = assetRanges[a.id] || {};
   if (r.status === 'loading') return '<span class="range-loading">查询中…</span>';
   if (r.status === 'error') {
-    const label = /频繁|限流/.test(r.message || '') ? '限流中 · 稍后自动重试' : '暂不可用 · 重试';
+    const label = /频繁|限流/.test(r.message || '') ? '限流中 · 点此重试' : '暂不可用 · 重试';
     return '<button class="range-retry" data-action="asset-range-retry" data-id="' + esc(a.id) + '">' + label + '</button>';
   }
   if (r.status === 'ok' && r.data && r.data.min != null && r.data.max != null) {
@@ -3165,7 +3165,7 @@ function retryAssetRange(id) {
   delete assetRanges[id];
   rangeQueue = rangeQueue.filter(x => x !== id);
   refreshAssetGrid();
-  ensureAssetRanges();
+  rangeQueue.push(id);pumpRanges();
 }
 
 async function pumpRanges() {
@@ -3187,7 +3187,7 @@ async function pumpRanges() {
         const msg = (err && err.message) || '行情暂不可用';
         const throttled = /频繁|限流|too many/i.test(msg);
         assetRanges[id] = {status: 'error', at: Date.now(), message: msg, retryAt: throttled ? Date.now() + 30000 : 0};
-        if (throttled) setTimeout(() => { if (assetRanges[id] && assetRanges[id].status === 'error') retryAssetRange(id); }, 30000);
+
       }
       refreshAssetGrid();
       await new Promise(r => setTimeout(r, 300));
@@ -3199,6 +3199,77 @@ async function pumpRanges() {
 
 loadRangesFromStorage();
 
+function itemDecision(asset) {
+  const choices = {
+    '使用中':'建议先留用。卖掉后如果还需要替代品，转手未必划算。',
+    '闲置':'可以开始准备挂牌。先整理配件、拍好实物，再比较出售渠道。',
+    '待退货':asset.returnDate?'先核对订单上的退货截止日 '+asset.returnDate+'，安排好寄回时间。':'先在订单中查看退货截止日，再决定是否转卖。',
+    '已售出':'交易已经完成，可以核对实际到账与运费。',
+    '已回收':'回收已经完成，可以核对平台验机后的最终到账金额。'
+  };
+  return choices[asset.status] ? '当前状态为「'+asset.status+'」。'+choices[asset.status] : '可以先了解已有资料、准备挂售文案，或查看二手价格依据。';
+}
+
+function marketEvidence(snap, model) {
+  if (!snap || snap.keyword !== model || !Number.isFinite(snap.fetchedAt) ||
+      snap.fetchedAt > Date.now()+60000 || Date.now()-snap.fetchedAt > 86400000) return '';
+  const compact=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/^索尼\s*/,'sony').replace(/[\s‐‑–—-]/g,'');
+  const deal=snap.deal||{}, rows=snap.researchSamples||snap.listings?.sample||[];
+  const n=snap.listings?.rawCount ?? rows.length;
+  const same=compact(model) && compact(String(deal.modelDesc||'').replace(/\s+(?:99|95|90|80|70)(?:新)?$/,''))===compact(model) && Number.isFinite(deal.min) && deal.min>0 && Number.isFinite(deal.max) && deal.max>=deal.min;
+  const when=new Date(snap.fetchedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
+  const lines=[model+' · 转转 · '+when+'（北京时间）'];
+  if(same)lines.push('平台同型号历史成交参考 ¥'+deal.min+'–¥'+deal.max+'。');
+  if(snap.listingsUnavailable)lines.push('在售样本接口暂不可用。');
+  else lines.push('关键词检索得到 '+n+' 条在售记录。');
+  for(const row of rows.filter(r=>r.title&&Number.isFinite(r.price)&&r.price>0).slice(0,3))
+    lines.push('挂牌示例 ¥'+row.price+' · '+row.title);
+  if(!same)lines.push('暂无可核对的同型号成交价。');
+  if(rows.length)lines.push('挂牌示例可能含近似型号或配件，请逐条核对。');
+  return lines.join('\n');
+}
+
+function showMarketSources(container,snap) {
+  const links=(snap.researchSamples||snap.listings?.sample||[]).filter(r=>r.title&&r.price>0).slice(0,3);
+  for(const [i,r] of links.entries()){
+    let url;try{url=new URL(r.url);}catch{continue;}
+    if(url.protocol!=='https:'||!/(^|\.)(?:zz3\.cn|zhuanzhuan\.com)$/.test(url.hostname))continue;
+    const link=document.createElement('a');link.className='text-button';link.href=url.href;
+    link.target='_blank';link.rel='noopener noreferrer';link.textContent='查看挂牌示例 '+(i+1);
+    container.append(' ',link);
+  }
+}
+async function quickMarketSnapshot(model,condition) {
+    const params=new URLSearchParams({keyword:model,condition,lite:'1'});
+    const response=await fetch(apiBase()+'/api/zz/market?'+params,{signal:AbortSignal.timeout(18000)});
+    if(!response.ok)throw Error('转转行情接口暂不可用。');
+    const body=await response.json();
+    if(!body.ok)throw Error('本次未取得行情，请稍后再试。');
+    const snap=body.data, evidence=marketEvidence(snap,model);
+    if(!evidence)throw Error('本次没有可核对的近期行情。');
+    return {snap,evidence};
+}
+
+async function lookupDetailMarket() {
+  const d=assetDetail, asset=d&&state.assets.find(x=>x.id===d.id);
+  if(!asset||d.marketLoading)return;
+  const model=(d.chosen||d.form.keyword||asset.name).trim();
+  const button=document.querySelector('[data-action="asset-lookup"]');
+  const panel=document.querySelector('#asset-market-evidence');
+  d.marketLoading=true;button.disabled=true;panel.textContent='正在查转转行情…';
+  try {
+    const {snap,evidence}=await quickMarketSnapshot(model,d.form.condition);
+    panel.textContent=evidence;showMarketSources(panel,snap);
+    if(snapshotUsable(snap)&&model===asset.name){
+      const st=snap.listings.stats;
+      assetRanges[asset.id]={status:'ok',data:{snapshot:snap,min:st.rangeMin,max:st.rangeMax},at:Date.now(),date:todayKey()};
+      saveRangesToStorage();refreshAssetGrid();
+    }
+  } catch(e) {
+    panel.textContent=e.name==='TimeoutError'?'本次行情查询超时。可以先准备文案，稍后重试。':e.message;
+  } finally {d.marketLoading=false;button.disabled=false;}
+}
+
 async function openItemAssistant(id) {
  const asset=state.assets.find(x=>x.id===id);if(!asset)return;
  const item={model:String(asset.modelName||asset.name||'').slice(0,120)};
@@ -3206,23 +3277,32 @@ async function openItemAssistant(id) {
  const yuan = cents => cents == null || cents === '' ? '' : String(cents / 100) + ' 元';
  const profile = Object.fromEntries(Object.entries({
    '名称': asset.name, '购买价格': yuan(asset.price), '购买日期': asset.date,
-   '分类': asset.category, '状态': asset.status, '预计使用年限': asset.life == null ? '' : asset.life + ' 年',
+   '分类': asset.category, '当前状态': asset.status, '预计使用年限': asset.life == null ? '' : asset.life + ' 年',
    '预计残值': yuan(asset.residual), '二手参考价': yuan(asset.resale),
    '退货截止日': asset.returnDate, '保修截止日': asset.warrantyDate,
    '图标': asset.emoji, '备注': asset.note
  }).filter(([, value]) => value !== '' && value != null));
  let resaleForm=validResaleSettings(asset.resaleSettings)||{...initialResaleForm(asset),chosen:'',confirmed:false};
- const firstMessage = question => JSON.stringify({source:'managed_item',profile,question});
+ let listingShown=false,marketBusy=false,evidenceChanged=false,latestEvidence='';
+ const marketQuery=q=>/^(?:请|帮我|请帮我)?(?:查(?:最新|同款|一下|询)?|刷新|更新)(?:一下|最新|同款|市场|二手)*(?:价格|报价|行情)[。？！?！!]*$/.test(q) || q==='确认调研';
+ const firstMessage=(question,action='')=>JSON.stringify({source:'managed_item',profile,question,action});
  const full=new URL('https://udify.app/chat/An3YZhWDCZIfpF3A');full.searchParams.set('item_context',JSON.stringify({...item,profile}));
- openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>这次我们聊 ${esc(item.model)}。已带入管理物品中的资料。你想了解什么？</p></div></div><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><section class="chat-resale"><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></section><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：退货期限是什么时候？现在卖二手还划算吗？"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在新标签页打开助手</a></div>`,true);
+ openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>${esc(itemDecision(asset))}</p></div></div><div class="form-actions" aria-label="物品助手快捷操作"><button type="button" class="button" data-chat-query="帮我写挂售文案">写挂售文案</button><button type="button" class="button" data-chat-query="给我拍照清单">拍照清单</button><button type="button" class="button" data-chat-query="查最新行情">查最新行情</button><button type="button" class="text-button" data-chat-query="比较自售和回收" hidden>比较自售和回收</button></div><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><details class="chat-resale"><summary>查看或修改转卖设置</summary><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：退货期限是什么时候？现在卖二手还划算吗？"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在新标签页打开助手</a></div>`,true);
  const root=document.querySelector('.item-chat'),log=root.querySelector('.item-chat-log'),form=root.querySelector('#item-chat-form'),input=root.querySelector('textarea'),button=form.querySelector('button'),error=root.querySelector('.item-chat-error');
  const session=crypto.randomUUID();let token='',busy=false;
  const add=(role,text)=>{const row=document.createElement('div');row.className='item-chat-message '+role;row.innerHTML='<small>'+(role==='user'?'你':'来财')+'</small>'+(role==='user'?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':renderGrowthText(text));log.append(row);log.scrollTop=log.scrollHeight;};
- let pendingQuestion='',resumedQuestion='';
+ let pendingQuestion='',resumedQuestion='',accessoryDraft;
  const settingsBox=root.querySelector('.chat-resale');
  const settingsForm=settingsBox.querySelector('form');
  const updateProfile=()=>{
    const f=resaleForm;
+   const model=f.chosen||f.keyword||asset.name;
+   const stored=asset.marketObservation;
+   const evidence=latestEvidence || (stored?.model===model && stored.condition===f.condition && Date.now()-stored.at<86400000?stored.evidence:'') || marketEvidence(assetRanges[asset.id]?.data?.snapshot,model);
+   const last=asset.chatMarket;
+   if(!evidence && last?.model===model && last.condition===f.condition && last.working===f.functional && Date.now()-last.at<86400000 && /转转快照|通过同款同成色筛选/.test(last.answer))profile['近期行情']='上次查询 '+new Date(last.at).toLocaleDateString('zh-CN')+'：'+last.answer.split('**价格依据**').pop().split('**')[0].trim().slice(0,440);
+   else if(evidence)profile['近期行情']=evidence.slice(0,550);else delete profile['近期行情'];
+   if(f.fullBox===false && f.accessoryNote)profile['配件说明']=f.accessoryNote;else delete profile['配件说明'];
    profile['使用时长（月）']=f.ageMonths;
    if(f.confirmed) Object.assign(profile,{'转卖成色':f.condition,'出售节奏':{fast:'着急',normal:'一般',patient:'不急'}[f.urgency],
      '保修状态':f.warranty?'在保':'不在保','配件情况':f.fullBox?'配件齐全':'配件不齐全','功能状态':f.functional?'正常':'故障'});
@@ -3232,7 +3312,7 @@ async function openItemAssistant(id) {
    root.querySelector('details dl').innerHTML=Object.entries(profile).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('');
  };
  const refreshSettings=()=>{
-   settingsBox.querySelector('p').textContent=(resaleForm.confirmed?'已确认的转卖设置：':'请核实这五项预填设置是否正确：')+resaleSummary(resaleForm)+'。';
+   settingsBox.querySelector('p').textContent=(resaleForm.confirmed?'已确认的转卖设置：':'转卖预填设置（查询最新行情时核实）：')+resaleSummary(resaleForm)+'。';
    settingsBox.querySelector('[data-confirm-resale]').hidden=resaleForm.confirmed;
    settingsForm.hidden=true;
    settingsForm.innerHTML='<div class="form-grid">'+resaleEditor(resaleForm)+'</div><button class="button primary">保存并确认</button>';
@@ -3241,8 +3321,9 @@ async function openItemAssistant(id) {
  const confirmSettings=(next)=>{
    if(!writeResaleSettings(asset,next,next.chosen,true)){error.textContent='保存失败，请检查浏览器存储后重试。';return;}
    resaleForm=asset.resaleSettings;
-   token=''; error.textContent=''; refreshSettings();
+   token='';latestEvidence='';settingsBox.open=false; error.textContent=''; refreshSettings();
    add('assistant','已保存这件物品的转卖设置。'+(pendingQuestion?'':'可以继续提问了。'));
+   if(!pendingQuestion && listingShown)pendingQuestion='请按更新后的资料重写挂售文案';
    if(pendingQuestion){input.value=pendingQuestion;resumedQuestion=pendingQuestion;pendingQuestion='';form.requestSubmit();}
  };
  settingsBox.querySelector('[data-confirm-resale]').onclick=()=>{if(!busy){if(settingsForm.hidden)confirmSettings(resaleForm);else settingsForm.requestSubmit();}};
@@ -3251,7 +3332,9 @@ async function openItemAssistant(id) {
    e.preventDefault();if(busy)return;
    const next={...resaleForm},values=new FormData(settingsForm);
    for(const [key] of resaleChoices)next[key]=typeof next[key]==='boolean'?values.get(key)==='true':values.get(key);
-   confirmSettings(next);
+   if(accessoryDraft)next.accessoryNote=accessoryDraft;
+   if(next.fullBox)next.accessoryNote='';
+   accessoryDraft=undefined;confirmSettings(next);
  };
  refreshSettings();
 
@@ -3261,19 +3344,53 @@ async function openItemAssistant(id) {
  if(isCorrection||Object.entries(patch).some(([k,v])=>!resaleForm.confirmed||resaleForm[k]!==v)){
    const remaining=query.split(/[，,。；;！!？?\n]/).filter(clause=>/划算|多少钱|什么时候|怎么|想卖|估价|建议|还会用|不会再用/.test(clause.trim())).join('，');
    if(remaining)pendingQuestion=remaining;
-   add('user',query);input.value='';settingsForm.hidden=false;
-   for(const [key,value] of Object.entries(patch))settingsForm.elements.namedItem(key).value=String(value);
+   if(patch.accessoryNote)accessoryDraft=patch.accessoryNote;
+   add('user',query);input.value='';settingsBox.open=true;settingsForm.hidden=false;
+   for(const [key,value] of Object.entries(patch)){const field=settingsForm.elements.namedItem(key);if(field)field.value=String(value);}
    add('assistant',Object.keys(patch).length?'已把你提到的变化填入选项。核对后点「保存并确认」，就会同步到这件物品的转卖建议。':'请修改对应选项，再点「保存并确认」。');return;
  }
- if(!resaleForm.confirmed){
+ if(!resaleForm.confirmed || !settingsForm.hidden){
    if(/^(正确|对|对的|是的|没错|确认|都对|都正确|以上正确)[。！! ]*$/.test(query)){input.value='';add('user',query);if(settingsForm.hidden)confirmSettings(resaleForm);else settingsForm.requestSubmit();return;}
-   if(/卖|转手|出售|出手|估价|回收|挂牌|划算|调研|行情/.test(query)){
-     pendingQuestion=query;input.value='';add('user',query);add('assistant','请先核实上方五项转卖设置。点「以上正确」，或修改后保存，我会继续回答你的问题。');return;
+   if(!resaleForm.confirmed && (marketQuery(query)||query==='比较自售和回收')){
+     settingsBox.open=true;pendingQuestion=query;input.value='';add('user',query);add('assistant','请先核实上方五项转卖设置。点「以上正确」，或修改后保存，我会继续回答你的问题。');return;
    }
  }
- const payloadQuery=token?query:firstMessage(query);if(payloadQuery.length>2000){error.textContent='本条消息过长，请缩短后发送。';return;}busy=true;button.disabled=true;error.textContent='';if(resumedQuestion!==query)add('user',query);resumedQuestion='';input.value='';button.textContent='正在回复…';
- try{const response=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,token,item,query:payloadQuery})});let result;try{result=await response.json();}catch{throw Error('助手服务尚未连接，请使用下方新标签页入口。');}if(!response.ok||!result.answer)throw Error(result.error||'助手暂时无法回答，请稍后再试。');token=result.token;add('assistant',result.answer);}
- catch(e){error.textContent=e.message;input.value=query;}finally{busy=false;button.disabled=false;button.innerHTML='发送 '+icon('arrow',14);if(root.isConnected)input.focus();}});
+ const market=marketQuery(query);
+ if(market && marketBusy){error.textContent='同一件物品的行情正在查询。';return;}
+ const compare=/^(?:请)?(?:详细)?比较自售和回收[。？！?!]*$/.test(query);
+ const listing=/文案|挂售标题/.test(query);
+ updateProfile();
+ if(market){
+   marketBusy=true;error.textContent='';input.value='';if(resumedQuestion!==query)add('user',query);resumedQuestion='';
+   add('assistant','正在查转转挂牌样本，你可以继续聊。');
+   const model=item.model,condition=resaleForm.condition;
+   try {
+     const {snap,evidence}=await quickMarketSnapshot(model,condition);
+     add('assistant',evidence);showMarketSources(log.lastElementChild,snap);
+     if(item.model===model&&resaleForm.condition===condition){
+       latestEvidence=evidence;evidenceChanged=true;asset.marketObservation={model,condition,at:snap.fetchedAt,evidence};persist();updateProfile();
+     }
+   }catch(e){add('assistant',e.name==='TimeoutError'?'转转查询超时，本次未取得新报价。可以先准备挂售文案。':e.message);}
+   finally{marketBusy=false;root.querySelector('[data-chat-query="比较自售和回收"]').hidden=false;}
+   return;
+ }
+ if(compare && marketBusy){error.textContent='行情正在查询，请等结果返回后再比较。';return;}
+ const marketIdentity={model:item.model,condition:resaleForm.condition,working:resaleForm.functional};
+ const payloadQuery=(!token||compare||listing||evidenceChanged)?firstMessage(query,compare?'market':listing?'listing':''):query;if(payloadQuery.length>2000){error.textContent='本条消息过长，请缩短后发送。';return;}if(compare){marketBusy=true;}else{busy=true;button.disabled=true;}error.textContent='';if(resumedQuestion!==query)add('user',query);resumedQuestion='';input.value='';if(compare)add('assistant','Dify 正在核对同款样本和回收报价，可能需要约一分钟。你可以继续提问。');else button.textContent='正在回复…';
+ try{const response=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(compare?85000:35000),body:JSON.stringify({session,token:compare?'':token,item,query:payloadQuery})});let result;try{result=await response.json();}catch{throw Error('助手服务尚未连接，请使用下方新标签页入口。');}if(!response.ok||!result.answer)throw Error(result.error||'助手暂时无法回答，请稍后再试。');if(!compare){token=result.token;evidenceChanged=false;}
+ if(listing)listingShown=true;
+ add('assistant',result.answer);
+ if(listing){const copy=document.createElement('button');copy.type='button';copy.className='text-button';copy.textContent='复制这版文案';
+   copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.answer);copy.textContent='已复制';}catch{copy.textContent='请选择上方文案复制';}};
+   log.lastElementChild?.append(copy);}
+ if(compare){const stamp=Date.now();asset.chatMarket={...marketIdentity,at:stamp,answer:result.answer.slice(0,1800)};persist();}}
+ catch(e){
+   const timeout=e.name==='TimeoutError'||/超时/.test(e.message);
+   const reason=timeout?'查询超时':e.message;
+   if(compare)add('assistant',reason+'。本次没有取得可核对的最新报价。可以在「转卖建议」单独查挂牌示例。');
+   else {error.textContent=reason;if(!input.value)input.value=query;}
+ }finally{if(compare)marketBusy=false;else{busy=false;button.disabled=false;button.innerHTML='发送 '+icon('arrow',14);}if(root.isConnected)input.focus();}});
+ for(const quick of root.querySelectorAll('[data-chat-query]'))quick.onclick=()=>{if(!busy){input.value=quick.dataset.chatQuery;form.requestSubmit();}};
 }
 
 function assetCardsV2() {
@@ -3322,7 +3439,7 @@ function assetsPageV2() {
     + '</select><button class="text-button" data-action="depreciation">' + icon('info', 14) + ' 估值怎么算</button></div>'
     + '<div class="asset-grid" id="asset-grid">' + assetCardsV2() + '</div>'
     + '<div class="notice" style="margin-top:20px">' + icon('leaf', 16)
-    + '<span>二手行情每天更新一次：当天首次打开会查询转转，之后重复刷新都使用当天数据；折旧估值与平台报价口径不同，不能直接比较。</span></div>'
+    + '<span>需要价格依据时，可在「转卖建议」查同款行情。折旧估值按使用时间计算。</span></div>'
     + '</section>';
 }
 
@@ -3345,7 +3462,7 @@ function validResaleSettings(value) {
   const ageMonths=Number(value.ageMonths);
   return {condition:value.condition, urgency:value.urgency, warranty:value.warranty, fullBox:value.fullBox,
     functional:value.functional, ageMonths:Number.isFinite(ageMonths)?Math.min(240,Math.max(0,ageMonths)):0,
-    keyword:String(value.keyword||'').slice(0,120), chosen:String(value.chosen||'').slice(0,120), confirmed:value.confirmed===true};
+    keyword:String(value.keyword||'').slice(0,120), chosen:String(value.chosen||'').slice(0,120), accessoryNote:value.fullBox?'':String(value.accessoryNote||'').slice(0,70), confirmed:value.confirmed===true};
 }
 function writeResaleSettings(asset, form, chosen, confirmed) {
   const value=validResaleSettings({...form,chosen,confirmed});
@@ -3375,6 +3492,8 @@ function resaleCorrections(text) {
   for (let clause of text.split(/[，,。；;！!？?\n]/)) {
     if (/如果|假如|要是|是否|假设|算不算|不确定|可能|好像|吗|么|还是|不是.+新/.test(clause)) continue;
     clause = clause.trim().replace(/^(?:不对|不正确|实际(?:上)?|更正|改为|改成|应该是|其实|是)[：:\s]*/, '');
+    const missing=clause.match(/^(?:刚(?:刚)?发现|其实|发现)?(?:还)?(?:缺少|少了|缺了|缺)(.{1,24})$/);
+    if(missing && !/信息|依据|时间|价格|钱|资料/.test(missing[1])){patch.fullBox=false;patch.accessoryNote='缺'+missing[1];}
     const grade = clause.match(/^(?:成色(?:是|改为|改成)?\s*)?(99|95|90|80|70|九九|九五|九|八|七|9|8|7)(?:成)?新$/);
     if (grade) patch.condition = ({'九九':'99','九五':'95','九':'90','八':'80','七':'70','9':'90','8':'80','7':'70'})[grade[1]] || grade[1];
     if (/^(?:配件|附件)(?:都|很)?齐全$/.test(clause)) patch.fullBox = true;
@@ -3414,7 +3533,7 @@ function openAssetDetail(id) {
     listings: null,
     listingError: ''
   };
-  openModal('转卖建议 · ' + esc(a.name), '填写物品实际情况，一次生成报告与文案', assetDetailMarkup(), true);
+  openModal('转卖建议 · ' + esc(a.name), '查看有来源的成交参考和挂牌样本，也可以保存这件物品的转卖设置', assetDetailMarkup(), true);
   const modal = document.querySelector('.modal');
   if (modal) modal.classList.add('detail-modal');
 }
@@ -3441,10 +3560,12 @@ function assetDetailMarkup() {
     + '<label><input type="checkbox" data-detail-flag="functional"' + (f.functional ? ' checked' : '') + '> 功能健全</label>'
     + '</div>'
     + '<div class="form-actions">'
+    + '<button class="button primary" data-action="asset-lookup">查同款行情</button>'
     + '<button class="button" data-action="asset-save-defaults">保存为此物品的默认设置</button>'
     + '<button class="button primary" data-action="asset-generate">' + (d.loading ? '生成中…' : '生成转卖建议 & 转卖文案') + '</button>'
     + '</div>'
     + '</section>'
+    + '<div id="asset-market-evidence" class="panel-note" style="white-space:pre-line" aria-live="polite"></div>'
     + '<div id="asset-detail-panel">' + assetDetailPanel() + '</div>'
     + '</div>';
 }
@@ -3531,7 +3652,7 @@ function assetDetailPanel() {
   if (d.loading) return '<p class="ai-note loading"><span class="spinner"></span>AI 正在写估价报告与文案…</p>';
   if (d.error) return '<div class="notice amber">' + icon('info', 15) + esc(d.error) + '</div>';
   if (!d.report) {
-    return '<p class="panel-note">填写上方信息后点「生成转卖建议 & 转卖文案」，会基于同成色样本给出市场行情、挂牌价建议、持有成本与两版文案。</p>';
+    return '<p class="panel-note">点「查同款行情」可单独查看转转价格依据。「问问来财」也可以直接帮你准备挂售文案。</p>';
   }
   const rep = d.report;
   const actionText = rep.action === 'sell' ? '建议出手' : rep.action === 'hold' ? '继续持有' : '再等等';
@@ -5233,7 +5354,7 @@ function reminderItems(){return state.assets.filter(a=>!['已售出','已回收'
 function heading(title,desc,actions='',withTx=true){return `<div class="page-head"><div><div class="eyebrow">YOUR MONEY, YOUR LIFE</div><h1>${title}</h1><p>${desc}</p></div><div class="head-actions">${actions}${withTx?`<button class="button primary" data-action="add-tx">${icon('plus',16)} 记一笔</button>`:''}</div></div>`;}
 function monthPicker(){return `<div class="month-picker"><button data-action="month-prev" aria-label="上个月">${icon('left',14)}</button>${month.replace('-',' 年 ')} 月<button data-action="month-next" aria-label="下个月">${icon('right',14)}</button></div>`;}
 function stat(label,value,caption,ic){return `<article class="stat-card"><div><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-caption">${caption}</div></div><span class="stat-icon">${icon(ic,18)}</span></article>`;}
-function render(){document.body.dataset.page=location.hash.slice(1)||'home';page=navs.some(n=>n[0]===location.hash.slice(1))?location.hash.slice(1):'home';$('#nav').innerHTML=navs.map(([id,label,ic])=>`<a href="#${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(ic,19)}<span>${label}</span></a>`).join('');$('#breadcrumb').textContent=navs.find(n=>n[0]===page)[1];$('#bell').innerHTML=icon('bell',19)+(reminderItems().length?'<i class="notification-dot"></i>':'');$('#main').innerHTML=({home:homePage,ledger:ledgerPage,assets:assetsPage,market:marketPage,settings:settingsPage}[page])();renderUserUI();if(page==='market')ensureMarketData();if(page==='assets')ensureAssetRanges();checkDueNotifs();if(!storageOK)$('#main').insertAdjacentHTML('afterbegin','<div class="notice amber">浏览器存储不可用，当前修改仅在本次会话有效，请及时导出备份。</div>');}
+function render(){document.body.dataset.page=location.hash.slice(1)||'home';page=navs.some(n=>n[0]===location.hash.slice(1))?location.hash.slice(1):'home';$('#nav').innerHTML=navs.map(([id,label,ic])=>`<a href="#${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(ic,19)}<span>${label}</span></a>`).join('');$('#breadcrumb').textContent=navs.find(n=>n[0]===page)[1];$('#bell').innerHTML=icon('bell',19)+(reminderItems().length?'<i class="notification-dot"></i>':'');$('#main').innerHTML=({home:homePage,ledger:ledgerPage,assets:assetsPage,market:marketPage,settings:settingsPage}[page])();renderUserUI();if(page==='market')ensureMarketData();checkDueNotifs();if(!storageOK)$('#main').insertAdjacentHTML('afterbegin','<div class="notice amber">浏览器存储不可用，当前修改仅在本次会话有效，请及时导出备份。</div>');}
 function plant(){return `<svg class="hero-art" viewBox="0 0 200 170" fill="none" aria-hidden="true"><ellipse cx="109" cy="152" rx="65" ry="9" fill="#092c24" opacity=".3"/><path d="M66 100h83l-12 49H78Z" fill="#728a60"/><path d="M66 100h83v9H66z" fill="#9aae7b"/><path d="M108 101V39M108 77c-27 1-49-12-48-35 30 0 48 12 48 35Z" stroke="#c4d5a4" stroke-width="1.5"/><path d="M109 62c3-26 23-42 46-39-2 25-21 42-46 39Z" fill="#8fa671"/><path d="M106 78C80 79 58 65 60 42c30 0 48 12 46 36Z" fill="#a1b580"/><path d="m108 62 37-31M106 78 69 48" stroke="#cfddae"/><circle cx="48" cy="111" r="18" fill="#b4bc77"/><circle cx="48" cy="111" r="13" stroke="#d6d99e"/><path d="M48 103v16m-5-11 5 4 5-4m-9 5h8" stroke="#e7e9b9"/><path d="M142 122h30v7h-30zm-5 8h35v7h-35zm0 8h35v7h-35z" fill="#9baf78" stroke="#b8c894"/></svg>`;}
 function homePage(){const rows=monthRows(),t=totals(rows),balance=t.income-t.expense,assetsValue=state.assets.reduce((s,a)=>s+valuation(a),0),budgetPct=Math.round(t.expense/state.budget*100),largest=summarize(rows)[0];return `${heading('把生活，理明白。','记下每一笔花费，也照顾好每一件拥有。',monthPicker())}<div class="intro-grid"><section class="hero"><div class="hero-content"><div class="hero-kicker">${icon('wallet',16)} 本月结余</div><div class="hero-amount"><span>¥</span>${money(balance)}</div><div class="hero-bottom"><div>本月收入<strong>＋ ¥ ${money(t.income)}</strong></div><div>本月支出<strong>－ ¥ ${money(t.expense)}</strong></div></div></div><span class="hero-chip">${rows.length} 笔生活记录</span>${plant()}</section><section class="summary-side"><div><div class="tip-tag">${icon('leaf',16)} 来财生活小观察</div><h2>${largest?`${esc(largest.name)}，<br>是本月花费最多的地方。`:'从第一笔记录，<br>慢慢看清生活的轮廓。'}</h2><p>${largest?`已记录 ¥${money(largest.amount)}。回看这些花费，看看哪些让你觉得值得。`:'不必事事精打细算，先从记录今天的一顿饭开始。'}</p></div><div class="tip-footer"><span class="tiny">基于当前所选月份的账本</span><button class="text-button" data-action="ledger">看看明细 ${icon('arrow',13)}</button></div></section></div><div class="stat-grid">${stat('本月预算剩余',`¥ ${money(state.budget-t.expense,0)}`,`已使用 ${budgetPct}% <button class="text-button" style="padding:0 0 0 5px;font-size:9px" data-action="budget">调整预算</button>`,'wallet')}${stat('当前物品估值',`¥ ${money(assetsValue,0)}`,`${state.assets.filter(a=>!['已售出','已回收'].includes(a.status)).length} 件持有物品 · 按折旧估算`,'box')}${stat('即将到期',`${reminderItems().length} <span style="font-size:13px">项提醒</span>`,'未来30天内的退货 / 保修期限','clock')}</div>${insightPanel()}<div class="grid-two"><section class="panel"><div class="panel-head"><h2>收支的节奏</h2><div class="segmented"><button data-action="chart-week" class="${chartMode==='week'?'active':''}">近7天</button><button data-action="chart-month" class="${chartMode==='month'?'active':''}">本月</button></div></div><div class="chart-key"><span><i></i>支出</span><span><i></i>收入</span></div>${trendChart(rows)}<div class="chart-footer"><span>${chartMode==='week'?'所选月份内最近7天':'所选月份每日收支'} · 单位：元</span><span>每一笔小事，都算数。</span></div></section><section class="panel"><div class="panel-head"><h2>钱都花在哪儿</h2><span class="sub">${month.slice(5)} 月支出</span></div>${categoryChart(rows)}</section></div><div class="grid-two"><section class="panel"><div class="panel-head"><h2>最近的几笔 <span class="sub">生活正在发生</span></h2><button class="text-button" data-action="ledger">全部记录 ${icon('arrow',13)}</button></div>${transactionTable([...rows].sort(sortTx).slice(0,5),false)}</section><section class="panel"><div class="panel-head"><h2>记得照顾你的物品</h2><button class="text-button" data-action="assets">我的物品 ${icon('arrow',13)}</button></div>${renderReminders(2)}<div style="margin-top:12px">${state.assets.filter(a=>!['已售出','已回收'].includes(a.status)).slice(0,2).map(a=>`<div class="asset-mini"><span class="object-icon">${icon(a.emoji&&a.emoji!=='box'?a.emoji:classifyAsset(a.name).icon,25)}</span><div><strong>${esc(a.name)}</strong><small>${esc(a.status)} · 已陪伴 ${Math.max(0,daysBetween(a.date,today()))} 天</small></div><div class="mini-value">¥ ${money(valuation(a),0)}<small>折旧估值</small></div></div>`).join('')}</div></section></div><div class="notice">${icon('info',15)}<span>初始账目与物品为示例样本。你的修改保存在当前浏览器；行情与快讯来自公开接口，AI 识图需要你在设置里自行配置。</span></div>`;}
 function trendChart(rows){const end=month===today().slice(0,7)?today():`${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}`;const n=chartMode==='week'?7:Number(end.slice(-2));const dates=Array.from({length:n},(_,i)=>shiftDate(end,i-n+1));const data=dates.map(d=>totals(rows.filter(t=>t.date===d)));const max=Math.max(10000,...data.map(t=>Math.max(t.income,t.expense)));const W=520,H=154,left=42,plot=465,step=plot/n;const ticks=[0,.5,1];return `<div class="trend"><svg role="img" aria-label="每日收入与支出柱状图" viewBox="0 0 ${W} 184" preserveAspectRatio="none">${ticks.map(f=>`<path d="M${left} ${H-125*f}H515" stroke="#edf0e5" stroke-dasharray="3 5"/><text x="0" y="${H-125*f+3}">${Math.round(max*f/100).toLocaleString()}</text>`).join('')}${data.map((t,i)=>{const x=left+i*step+step*.22,w=Math.max(2,Math.min(13,step*.24));return `<g><title>${dates[i]}：支出 ${money(t.expense)} 元，收入 ${money(t.income)} 元</title><rect x="${x}" y="${H-t.expense/max*125}" width="${w}" height="${t.expense/max*125}" rx="2" fill="#497b5c"/><rect x="${x+w+2}" y="${H-t.income/max*125}" width="${w}" height="${t.income/max*125}" rx="2" fill="#d5e4b8"/>${n<=7||i%5===0||i===n-1?`<text text-anchor="middle" x="${left+i*step+step/2}" y="177">${dates[i].slice(5).replace('-','/')}</text>`:''}</g>`;}).join('')}</svg></div>`;}
@@ -5931,7 +6052,7 @@ function download(name,content,type){const url=URL.createObjectURL(new Blob([con
 function exportCSV(){const cell=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['日期','交易名称','收支类型','分类','金额（元）','币种','备注'],...[...state.transactions].sort(sortTx).map(t=>[t.date,t.title,t.type==='income'?'收入':'支出',t.category,(t.amount/100).toFixed(2),'CNY',t.note])];download(`来财账本-${today()}.csv`,'\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');}
 function parseAndRender(){try{const text=$('#natural-text').value;parsed=parseText(text);if(!parsed.length){$('#parse-results').innerHTML='<div class="notice amber" style="margin-top:20px">没有找到可确认的记录。试试“午饭28元，打车35元”，也可切换手动输入。</div>';return;}$('#parse-results').innerHTML=draftForm(parsed,'本地规则 · 非 AI',`已生成 ${parsed.length} 条草稿。规则可能遗漏信息，请核对原文和金额；无法解析的部分不会入账。`);}catch(e){toast(e.message);}}
 function startVoice(){if(recognition){recognition.stop();recognition=null;return;}const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){$('#voice-hint').textContent='当前浏览器不支持语音输入，请在下方直接输入文字。';return;}try{recognition=new Speech();recognition.lang='zh-CN';recognition.interimResults=false;recognition.continuous=false;recognition.onstart=()=>{$('.voice-button')?.classList.add('listening');if($('#voice-hint'))$('#voice-hint').textContent='正在聆听…再点一次停止';};recognition.onresult=e=>{if($('#natural-text'))$('#natural-text').value+=e.results[0][0].transcript;};recognition.onerror=e=>{if($('#voice-hint'))$('#voice-hint').textContent=e.error==='not-allowed'?'麦克风权限未获准，请使用文字输入。':'语音服务暂不可用，请直接输入文字。';};recognition.onend=()=>{recognition=null;$('.voice-button')?.classList.remove('listening');if($('#voice-hint')?.textContent.includes('聆听'))$('#voice-hint').textContent='录音结束，请核对文字并生成待确认记录';};recognition.start();}catch{recognition=null;toast('语音服务不可用，可以直接输入文字');}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;switch(action){case 'close':closeModal();break;case 'add-tx':txModal();break;case 'edit-tx':txModal('manual',id);break;case 'add-asset':assetModal();break;case 'edit-asset':assetModal(id);break;case 'asset-market':openAssetMarket(id);break;case 'item-assistant':openItemAssistant(id);break;case 'asset-detail':openAssetDetail(id,b.dataset.tab);break;case 'asset-save-defaults':saveDetailDefaults();break;case 'asset-generate':generateAssetAll();break;case 'asset-recognize':recognizeAssetModel();break;case 'asset-range-retry':retryAssetRange(id);break;case 'asset-copy':copyAssetListing(b.dataset.style);break;case 'market-query':queryMarket();break;case 'market-advice':askResaleAdvice();break;case 'market-listing-copy':copyListingText();break;case 'settings':case 'ledger':case 'assets':location.hash=action;break;case 'budget':budgetModal();break;case 'month-prev':case 'month-next':{const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(action==='month-prev'?-1:1),1));month=d.toISOString().slice(0,7);render();break;}case 'chart-week':chartMode='week';render();break;case 'chart-month':chartMode='month';render();break;case 'reminders':openModal('一些值得记住的小事','未来30天内的退货与保修期限。仅站内提醒，不会发送通知。',renderReminders());break;case 'depreciation':openModal('估值，算给你看','这是帮助整理物品的估算，不是市场报价。',`<div class="value-explanation">当前估值 = 购买价 −（购买价 − 预计残值）× 已使用天数 ÷（使用年限 × 365）<br><br>估值最低为残值，不因未来购买日期增加；已售出和已回收物品不计入当前持有估值。<br><br>手动二手参考价独立展示，不改变折旧估值。实际成交价取决于成色、供需和平台情况。</div>`);break;case 'parse-text':parseAndRender();break;case 'parse-ai':parseWithAI();break;case 'voice-start':startVoice();break;case 'export-csv':exportCSV();break;case 'export-json':download(`来财备份-${today()}.json`,JSON.stringify(state,null,2),'application/json');break;case 'reset':confirmModal('重新开始示例体验？','这会覆盖当前浏览器内的全部账目、物品、预算和自选设置。建议先在设置页导出备份。','confirm-reset');break;case 'confirm-reset':state=seed();persist();closeModal();render();toast('已恢复示例数据');break;case 'delete-tx':confirmModal('删除这笔记录？','账本与统计会同步更新。已关联物品会保留，原交易关联将解除。','confirm-delete-tx',id);break;case 'confirm-delete-tx':state.transactions=state.transactions.filter(t=>t.id!==id);state.assets.forEach(a=>{if(a.txId===id)a.txId='';});persist();closeModal();render();toast('记录已删除');break;case 'delete-asset':confirmModal('删除这件物品？','物品与提醒会删除，关联的原始消费记录会保留。','confirm-delete-asset',id);break;case 'confirm-delete-asset':state.assets=state.assets.filter(a=>a.id!==id);persist();closeModal();render();toast('物品已删除');break;case 'news-live':newsTab='live';render();break;case 'news-related':newsTab='related';render();break;case 'news-knowledge':newsTab='knowledge';render();break;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;switch(action){case 'close':closeModal();break;case 'add-tx':txModal();break;case 'edit-tx':txModal('manual',id);break;case 'add-asset':assetModal();break;case 'edit-asset':assetModal(id);break;case 'asset-market':openAssetMarket(id);break;case 'item-assistant':openItemAssistant(id);break;case 'asset-detail':openAssetDetail(id,b.dataset.tab);break;case 'asset-lookup':lookupDetailMarket();break;case 'asset-save-defaults':saveDetailDefaults();break;case 'asset-generate':generateAssetAll();break;case 'asset-recognize':recognizeAssetModel();break;case 'asset-range-retry':retryAssetRange(id);break;case 'asset-copy':copyAssetListing(b.dataset.style);break;case 'market-query':queryMarket();break;case 'market-advice':askResaleAdvice();break;case 'market-listing-copy':copyListingText();break;case 'settings':case 'ledger':case 'assets':location.hash=action;break;case 'budget':budgetModal();break;case 'month-prev':case 'month-next':{const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(action==='month-prev'?-1:1),1));month=d.toISOString().slice(0,7);render();break;}case 'chart-week':chartMode='week';render();break;case 'chart-month':chartMode='month';render();break;case 'reminders':openModal('一些值得记住的小事','未来30天内的退货与保修期限。仅站内提醒，不会发送通知。',renderReminders());break;case 'depreciation':openModal('估值，算给你看','这是帮助整理物品的估算，不是市场报价。',`<div class="value-explanation">当前估值 = 购买价 −（购买价 − 预计残值）× 已使用天数 ÷（使用年限 × 365）<br><br>估值最低为残值，不因未来购买日期增加；已售出和已回收物品不计入当前持有估值。<br><br>手动二手参考价独立展示，不改变折旧估值。实际成交价取决于成色、供需和平台情况。</div>`);break;case 'parse-text':parseAndRender();break;case 'parse-ai':parseWithAI();break;case 'voice-start':startVoice();break;case 'export-csv':exportCSV();break;case 'export-json':download(`来财备份-${today()}.json`,JSON.stringify(state,null,2),'application/json');break;case 'reset':confirmModal('重新开始示例体验？','这会覆盖当前浏览器内的全部账目、物品、预算和自选设置。建议先在设置页导出备份。','confirm-reset');break;case 'confirm-reset':state=seed();persist();closeModal();render();toast('已恢复示例数据');break;case 'delete-tx':confirmModal('删除这笔记录？','账本与统计会同步更新。已关联物品会保留，原交易关联将解除。','confirm-delete-tx',id);break;case 'confirm-delete-tx':state.transactions=state.transactions.filter(t=>t.id!==id);state.assets.forEach(a=>{if(a.txId===id)a.txId='';});persist();closeModal();render();toast('记录已删除');break;case 'delete-asset':confirmModal('删除这件物品？','物品与提醒会删除，关联的原始消费记录会保留。','confirm-delete-asset',id);break;case 'confirm-delete-asset':state.assets=state.assets.filter(a=>a.id!==id);persist();closeModal();render();toast('物品已删除');break;case 'news-live':newsTab='live';render();break;case 'news-related':newsTab='related';render();break;case 'news-knowledge':newsTab='knowledge';render();break;
 case 'account':openAccountEntry();break;
 case 'login':loginModal();break;
 case 'send-code':doSendCode();break;
