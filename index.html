@@ -989,7 +989,7 @@ const VISION_STORAGE_KEY = 'laicai.vision.v1';
 
 const visionProviders = [
   {id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', models:['deepseek/deepseek-v4.1-flash','google/gemini-2.5-flash','qwen/qwen2.5-vl-72b-instruct','anthropic/claude-3.5-haiku']},
-  {id:'siliconflow', name:'硅基流动 SiliconFlow', baseUrl:'https://api.siliconflow.cn/v1', models:['Qwen/Qwen2.5-VL-72B-Instruct','Qwen/Qwen2.5-VL-32B-Instruct']},
+  {id:'siliconflow', name:'硅基流动 SiliconFlow', baseUrl:'https://api.siliconflow.cn/v1', models:['deepseek-ai/DeepSeek-V4.1-Flash','Qwen/Qwen2.5-VL-72B-Instruct','Qwen/Qwen2.5-VL-32B-Instruct']},
   {id:'zhipu', name:'智谱 GLM', baseUrl:'https://open.bigmodel.cn/api/paas/v4', models:['glm-4.5v','glm-4v-plus']},
   {id:'dashscope', name:'阿里百炼', baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1', models:['qwen-vl-max','qwen-vl-plus']},
   {id:'minimax', name:'MiniMax（国内 api.minimaxi.com）', baseUrl:'https://api.minimaxi.com/v1', models:['MiniMax-M3.1-Flash','MiniMax-M3']},
@@ -1002,11 +1002,16 @@ function presetFor(id) {
 }
 
 function defaultVisionConfig() {
-  return {provider:'openrouter', baseUrl:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-v4.1-flash', key:'', autoSave:false};
+  const preset = presetFor('siliconflow');
+  return {provider:preset.id, baseUrl:preset.baseUrl, model:preset.models[0], key:'', autoSave:false};
 }
 
 function normalizeVisionConfig(raw) {
-  const cfg = {...defaultVisionConfig(), ...(raw || {})};
+  const defaults = defaultVisionConfig();
+  const savedPreset = raw?.provider && visionProviders.find(preset => preset.id === raw.provider);
+  const cfg = savedPreset
+    ? {...defaults, baseUrl:savedPreset.baseUrl, model:savedPreset.models[0] || '', ...raw}
+    : {...defaults, ...(raw || {})};
   return {
     provider: String(cfg.provider || 'custom'),
     baseUrl: String(cfg.baseUrl || '').trim().replace(/\/+$/, ''),
@@ -1080,7 +1085,7 @@ async function requestVisionChat(cfg, messages, tune, timeoutMs = 90000) {
   if (!response.ok || body?.error) {
     const status = !response.ok ? response.status : (body.error.code || '错误');
     const msg = body?.error?.message || body?.message;
-    const hints = {401:'请检查此服务商的 API Key。',403:'服务商拒绝了请求，请检查密钥权限、访问地区和模型可用性。',404:'请核对接口地址和模型名称。',429:'请检查账户额度和请求频率。'};
+    const hints = {401:new URL(endpoint).host+' 未接受当前 API Key，请在「AI 服务配置」重新填写该服务商的密钥并测试连接。',403:'服务商拒绝了请求，请检查密钥权限、访问地区和模型可用性。',404:'请核对接口地址和模型名称。',429:'请检查账户额度和请求频率。'};
     const detail = typeof msg === 'string' ? msg.split(cfg.key).join('[已隐藏]').slice(0,220) : '';
     throw Error(['接口返回 '+status, hints[status], detail].filter(Boolean).join(' · '));
   }
@@ -3142,9 +3147,12 @@ function fetchAssetRange(asset, full, keyword) {
     + '/api/zz/market?keyword=' + encodeURIComponent(keyword || asset.name)
     + '&condition=95' + (full ? '' : '&lite=1');
   return fetch(url)
-    .then(r => r.json())
+    .then(r => {
+      if (!r.ok) throw Error('转转行情接口返回 '+r.status+'，请稍后重试。');
+      return r.json();
+    })
     .then(body => {
-      if (!body.ok) throw Error(body.error || '行情失败');
+      if (!body.ok) throw Error('转转行情查询失败：'+(body.error || '服务异常'));
       const d = body.data || {};
       const deal = d.deal || {};
       const st = (d.listings && d.listings.stats) || {};
@@ -5790,12 +5798,30 @@ async function recognizeReceipt(){
 function visionPanel(){
   const cfg=visionCfg,ready=visionReady(cfg),provider=presetFor(cfg.provider);
   const models=[...new Set([...(provider.models||[]),cfg.model].filter(Boolean))];
-  return `<section class="panel"><div class="panel-head"><h2>AI 服务配置</h2><span class="tag">${ready?'已配置':'未配置'}</span></div><p class="panel-note">填一个支持图片输入的 OpenAI 兼容接口，就能把付款截图、小票直接转成待确认的记账草稿。识别结果一定先进入草稿，由你逐项核对后才会入账。</p><form id="vision-form" class="vision-form">${field('服务商',`<select name="provider" id="vision-provider">${visionProviders.map(p=>`<option value="${p.id}" ${cfg.provider===p.id?'selected':''}>${p.name}</option>`).join('')}</select>`)}${field('接口地址',`<input name="baseUrl" id="vision-base" value="${esc(cfg.baseUrl)}" placeholder="https://…/v1" spellcheck="false" autocapitalize="off">`)}${field('模型',`<input name="model" id="vision-model" value="${esc(cfg.model)}" list="vision-models" placeholder="支持图片输入的模型名" spellcheck="false" autocapitalize="off"><datalist id="vision-models">${models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`)}${field('API Key',`<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${cfg.key?'已保存，留空则保持不变':'粘贴你的 API Key'}">`)}<label class="check-label"><input type="checkbox" name="autoSave" value="1" ${cfg.autoSave?'checked':''}> 识别后直接入账（跳过逐条确认）</label><p class="panel-note">默认关闭：识别结果先变成草稿由你核对。开启后会立刻写入账本，重复的（同名、同金额、同日期、同类型）会自动跳过，入账后仍可在账本里修改或删除。</p><div class="form-actions"><button class="button primary" type="submit">保存配置</button><button type="button" class="button" data-action="vision-test">测试连接</button><button type="button" class="button danger" data-action="vision-clear">清除密钥</button></div><div class="form-error" id="vision-error" role="alert"></div></form><div class="setting-row"><div><strong>Key 保存在哪</strong><small>只存在这个浏览器的 localStorage 里，不会写进导出备份，也不会发到上面地址以外的任何地方。共享电脑上请勿填写。</small></div><span class="status-label">${ready?'本地已保存':'未保存'}</span></div><div class="setting-row"><div><strong>图片什么时候上传</strong><small>只有你点“识别”时，当前这张图才会发给该服务商；应用本身不保存图片。</small></div><span class="status-label">按需上传</span></div></section>`;
+  return `<section class="panel"><div class="panel-head"><h2>AI 服务配置</h2><span class="tag">${ready?'已配置':'未配置'}</span></div><p class="panel-note">填一个支持图片输入的 OpenAI 兼容接口，就能把付款截图、小票直接转成待确认的记账草稿。识别结果一定先进入草稿，由你逐项核对后才会入账。</p><form id="vision-form" class="vision-form">${field('服务商',`<select name="provider" id="vision-provider">${visionProviders.map(p=>`<option value="${p.id}" ${cfg.provider===p.id?'selected':''}>${p.name}</option>`).join('')}</select>`)}${field('接口地址',`<input name="baseUrl" id="vision-base" value="${esc(cfg.baseUrl)}" placeholder="https://…/v1" spellcheck="false" autocapitalize="off">`)}${field('模型',`<input name="model" id="vision-model" value="${esc(cfg.model)}" list="vision-models" placeholder="支持图片输入的模型名" spellcheck="false" autocapitalize="off"><datalist id="vision-models">${models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`)}${field('API Key',`<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${cfg.key?'已保存，留空则保持不变':'粘贴你的 API Key'}">`)}<label class="check-label"><input type="checkbox" name="autoSave" value="1" ${cfg.autoSave?'checked':''}> 识别后直接入账（跳过逐条确认）</label><p class="panel-note">默认关闭：识别结果先变成草稿由你核对。开启后会立刻写入账本，重复的（同名、同金额、同日期、同类型）会自动跳过，入账后仍可在账本里修改或删除。</p><div class="form-actions"><button class="button primary" type="submit">保存配置</button><button type="button" class="button" data-action="vision-test">测试连接并保存</button><button type="button" class="button danger" data-action="vision-clear">清除密钥</button></div><div class="form-error" id="vision-error" role="alert"></div></form><div class="setting-row"><div><strong>Key 保存在哪</strong><small>只存在这个浏览器的 localStorage 里，不会写进导出备份，也不会发到上面地址以外的任何地方。共享电脑上请勿填写。</small></div><span class="status-label">${ready?'本地已保存':'未保存'}</span></div><div class="setting-row"><div><strong>图片什么时候上传</strong><small>只有你点“识别”时，当前这张图才会发给该服务商；应用本身不保存图片。</small></div><span class="status-label">按需上传</span></div></section>`;
+}
+function sameVisionService(first, second) {
+  if (first.provider !== second.provider) return false;
+  try { return visionEndpoint(first) === visionEndpoint(second); } catch { return false; }
 }
 function collectVisionCfg(){
-  const form=$('#vision-form'),f=form?new FormData(form):null;
-  const key=f?String(f.get('key')||'').trim():'';
-  return normalizeVisionConfig({modelConfigVersion:2,provider:f?f.get('provider'):visionCfg.provider,baseUrl:f?f.get('baseUrl'):visionCfg.baseUrl,model:f?f.get('model'):visionCfg.model,key:key||visionCfg.key,autoSave:f?!!f.get('autoSave'):visionCfg.autoSave});
+  const form = $('#vision-form');
+  if (!form) return visionCfg;
+  const fields = new FormData(form);
+  const cfg = normalizeVisionConfig({
+    modelConfigVersion:2, provider:fields.get('provider'), baseUrl:fields.get('baseUrl'),
+    model:fields.get('model'), key:fields.get('key'), autoSave:!!fields.get('autoSave')
+  });
+  if (!cfg.key && sameVisionService(cfg, visionCfg)) cfg.key = visionCfg.key;
+  return cfg;
+}
+document.addEventListener('input',event=>{
+  if (event.target.id==='vision-base') updateVisionKeyHint(event.target.form);
+});
+function updateVisionKeyHint(form) {
+  const cfg = {provider:form.elements.provider.value, baseUrl:form.elements.baseUrl.value};
+  form.elements.key.placeholder = visionCfg.key && sameVisionService(cfg, visionCfg)
+    ? '已保存，留空则保持不变' : '请输入当前服务商的 API Key';
 }
 async function testVision(){
   const box = $('#vision-error'), button = document.querySelector('[data-action="vision-test"]');
@@ -5810,7 +5836,17 @@ async function testVision(){
     const content = choice.message.content;
     const replied = typeof content === 'string' ? content.trim() : Array.isArray(content) && content.some(part => part?.text?.trim());
     if (!replied) throw Error('服务已连接，但模型未返回可读文字。请检查模型配置后重试。');
-    say('连接成功 · '+cfg.model+' 已返回文字。','var(--green)');
+    if ($('#vision-error') !== box || JSON.stringify(cfg) !== JSON.stringify(collectVisionCfg())) {
+      say('配置已变化，请重新测试当前配置。','var(--muted)');
+      return;
+    }
+    if (!saveVisionCfg(cfg)) throw Error('连接成功，但浏览器未能保存配置。');
+    render();
+    const status = $('#vision-error');
+    if (status) {
+      status.textContent = '已连接并保存 · '+cfg.model+'，转卖建议将使用此配置。';
+      status.style.color = 'var(--green)';
+    }
   } catch (error) {
     say(error.message || '连接失败','var(--red)');
   } finally {
@@ -6133,7 +6169,18 @@ let visionReceiptFiles=[];
 const MAX_RECEIPTS=9;
 let visionCfg=loadVisionCfg();
 function loadVisionCfg(){try{const raw=localStorage.getItem(VISION_STORAGE_KEY);return normalizeVisionConfig(raw?JSON.parse(raw):null);}catch{return normalizeVisionConfig();}}
-function saveVisionCfg(){try{localStorage.setItem(VISION_STORAGE_KEY,JSON.stringify(visionCfg));return true;}catch{toast('浏览器无法保存识图配置');return false;}}
+function saveVisionCfg(cfg){
+  try { localStorage.setItem(VISION_STORAGE_KEY,JSON.stringify(cfg)); }
+  catch { return false; }
+  visionCfg=cfg;
+  return true;
+}
+window.addEventListener('storage',event=>{
+  if (event.storageArea===localStorage && (event.key===VISION_STORAGE_KEY || event.key===null)) {
+    visionCfg=loadVisionCfg();
+    if ($('#vision-form')) render();
+  }
+});
 function txModal(mode='manual',id=''){recognition?.stop();recognition=null;modalMode=mode;editTxId=id;parsed=[];uploadURLs.forEach(u=>URL.revokeObjectURL(u));uploadURLs=[];visionReceiptFiles=[];const t=state.transactions.find(t=>t.id===id);const tabs=id?'':`<div class="entry-tabs">${[['manual','手动','edit'],['text','文字','text'],['image','截图','image'],['voice','语音','mic']].map(([m,l,i])=>`<button class="${mode===m?'active':''}" data-action="entry-${m}">${icon(i,14)}${l}</button>`).join('')}</div>`;let content='';if(mode==='manual'||id)content=`<form id="tx-form">${txFields(t)}<label class="check-label"><input type="checkbox" name="asset" ${t&&state.assets.some(a=>a.txId===t.id)?'disabled':''}> ${t&&state.assets.some(a=>a.txId===t.id)?'这笔消费已关联物品':'保存后，继续将这笔支出登记为物品'}</label><div class="form-error" id="form-error" role="alert"></div><div class="form-actions"><button type="button" class="button" data-action="close">取消</button><button class="button primary" type="submit">${id?'保存修改':'保存这一笔'}</button></div></form>`;if(mode==='text'||mode==='voice')content=`${mode==='voice'?`<div class="notice amber">${icon('info',15)}语音依赖浏览器支持；授权后可能由浏览器供应商处理。你也可以直接在下方输入文字。</div><button class="voice-button" data-action="voice-start" aria-label="开始或停止语音输入">${icon('mic',27)}</button><p class="voice-hint" id="voice-hint">点击开始说话，结束后核对文字</p>`:''}<label class="field">${mode==='voice'?'识别文字，可自行修改':'像平时说话一样记账'}<textarea id="natural-text" maxlength="1000" placeholder="例如：今天中午食堂吃饭花了28元，晚上打车35元"></textarea>${visionReady(visionCfg)
   ? '说人话就行：AI 会理解 AA、均摊、“三个人一共三百”、“上周五”这类说法，生成草稿后请核对。'
   : '本地规则只能识别“28元”“¥28”这类写法，每笔用逗号隔开。'}</label><div class="form-actions">${visionReady(visionCfg)
@@ -6161,7 +6208,7 @@ case 'notif':toggleNotif();break;
 case 'import-json':{const f=$('#import-file');if(f)f.click();break;}
 case 'import-merge':{if(!importPayload)break;try{localStorage.setItem('laicai.backup.v1',JSON.stringify({at:new Date().toISOString(),state}));}catch{}const m=mergeStates(state,importPayload.state);state=m.state;importPayload=null;persist();closeModal();render();toast('合并完成：新增 '+m.added+' 笔账目、'+m.addedAssets+' 件物品，跳过 '+m.duplicates+' 条重复');break;}
 case 'import-replace':{if(!importPayload)break;try{localStorage.setItem('laicai.backup.v1',JSON.stringify({at:new Date().toISOString(),state}));}catch{}state=importPayload.state;importPayload=null;persist();closeModal();render();toast('已覆盖导入');break;}
-case 'market-refresh':marketKey='';if(quoteLoader&&quoteLoader.reset)quoteLoader.reset();render();break;case 'watchlist':openModal('留意你关心的市场','这里只管理演示自选；不代表真实持仓，不会发起交易。',`<form id="watchlist-form">${markets.map(m=>`<label class="check-label" style="padding:15px 0;border-bottom:1px solid var(--line)"><input type="checkbox" name="watch" value="${m.id}" ${state.watchlist.includes(m.id)?'checked':''}><span>${m.name}<small style="display:block;color:#9caa8d;font-size:10px;margin-top:5px">${m.code} · ${m.sector}</small></span></label>`).join('')}<div class="form-actions"><button class="button primary" type="submit">保存自选</button></div></form>`);break;case 'recognize-receipt':recognizeReceipt();break;case 'remove-receipt':removeReceiptAt(Number(id));break;case 'clear-receipt':clearReceipts();break;case 'vision-settings':location.hash='settings';closeModal();render();break;case 'vision-test':testVision();break;case 'vision-clear':visionCfg={...visionCfg,key:''};saveVisionCfg();render();toast('已清除本地保存的 API Key');break;default:if(action.startsWith('entry-'))txModal(action.slice(6));}});
+case 'market-refresh':marketKey='';if(quoteLoader&&quoteLoader.reset)quoteLoader.reset();render();break;case 'watchlist':openModal('留意你关心的市场','这里只管理演示自选；不代表真实持仓，不会发起交易。',`<form id="watchlist-form">${markets.map(m=>`<label class="check-label" style="padding:15px 0;border-bottom:1px solid var(--line)"><input type="checkbox" name="watch" value="${m.id}" ${state.watchlist.includes(m.id)?'checked':''}><span>${m.name}<small style="display:block;color:#9caa8d;font-size:10px;margin-top:5px">${m.code} · ${m.sector}</small></span></label>`).join('')}<div class="form-actions"><button class="button primary" type="submit">保存自选</button></div></form>`);break;case 'recognize-receipt':recognizeReceipt();break;case 'remove-receipt':removeReceiptAt(Number(id));break;case 'clear-receipt':clearReceipts();break;case 'vision-settings':location.hash='settings';closeModal();render();break;case 'vision-test':testVision();break;case 'vision-clear':if(saveVisionCfg({...visionCfg,key:''})){render();toast('已清除本地保存的 API Key');}else toast('浏览器未能清除密钥');break;default:if(action.startsWith('entry-'))txModal(action.slice(6));}});
 document.addEventListener('submit',e=>{const form=e.target;if(!['tx-form','asset-form','budget-form','parsed-form','watchlist-form','vision-form','login-form'].includes(form.id))return;e.preventDefault();try{if(form.id==='tx-form'){const data=readTx(form),existing=state.transactions.find(t=>t.id===editTxId);
 if(!existing&&state.transactions.some(t=>t.title===data.title&&t.amount===data.amount&&t.date===data.date&&t.type===data.type))throw Error('存在同名、同金额、同日期的记录，请先检查账本，避免重复记账。');const tx={...data,id:existing?.id||createId()};const link=new FormData(form).has('asset');if(link&&data.type!=='expense')throw Error('只能将支出关联为购入物品');if(existing)state.transactions=state.transactions.map(t=>t.id===existing.id?tx:t);else state.transactions.unshift(tx);persist();closeModal();render();toast('记录已保存到此浏览器');if(link)assetModal('',tx);}else if(form.id==='asset-form'){const f=new FormData(form),price=toCents(f.get('price')),residual=Number(f.get('residual'))===0?0:toCents(f.get('residual')),life=Number(f.get('life')),date=String(f.get('date'));if(residual>price)throw Error('预计残值不能高于购买价格');if(life<.5||life>100)throw Error('使用年限需在0.5至100年之间');if(date>today())throw Error('购买日期不能晚于今天');for(const k of ['returnDate','warrantyDate'])if(f.get(k)&&f.get(k)<date)throw Error('退货或保修截止日不能早于购买日期');const a={id:form.dataset.id||createId(),txId:form.dataset.tx||'',name:String(f.get('name')).trim(),category:String(f.get('category')),emoji:f.get('emoji')==='auto'?classifyAsset(String(f.get('name'))).icon:String(f.get('emoji')),price,residual,life,date,returnDate:String(f.get('returnDate')),warrantyDate:String(f.get('warrantyDate')),status:String(f.get('status')),note:String(f.get('note')).trim(),resale:f.get('resale')===''?null:Number(f.get('resale'))===0?0:toCents(f.get('resale'))};const oldAsset=state.assets.find(x=>x.id===a.id);
 if(oldAsset?.resaleSettings){
@@ -6169,9 +6216,9 @@ if(oldAsset?.resaleSettings){
   if(oldAsset.name!==a.name){a.resaleSettings.keyword=a.name;a.resaleSettings.chosen='';}
   if(oldAsset.warrantyDate!==a.warrantyDate){a.resaleSettings.warranty=!!a.warrantyDate&&a.warrantyDate>=today();a.resaleSettings.confirmed=false;}
 }
-if(!a.name)throw Error('请填写物品名称');if(form.dataset.categoryManual!=='1'&&(!form.dataset.id||form.dataset.nameChanged==='1'))a.category=classifyAsset(a.name,a.category).category;if(state.assets.some(x=>x.id===a.id))state.assets=state.assets.map(x=>x.id===a.id?a:x);else state.assets.push(a);persist();closeModal();render();toast('物品已保存，提醒已同步更新');}else if(form.id==='budget-form'){state.budget=toCents(new FormData(form).get('budget'));persist();closeModal();render();toast('月度预算已更新');}else if(form.id==='parsed-form'){const f=new FormData(form);const rows=parsed.map((t,i)=>{const title=String(f.get(`title-${i}`)).trim();if(!title)throw Error('请填写每一笔的交易名称');const category=String(f.get(`category-${i}`)||'');const currency=normalizeCurrency(f.get(`currency-${i}`)),originalAmount=toCents(f.get(`amount-${i}`)),rate=isForeign(currency)?Number(f.get(`rate-${i}`)):1;return {...t,currency,originalAmount,rate,title,amount:convertToCNY(originalAmount,rate),date:String(f.get(`date-${i}`)),type:String(f.get(`type-${i}`)),category,note:String(f.get(`note-${i}`)||t.note||'').trim().slice(0,160)};});const seen=new Set(state.transactions.map(t=>[t.title,t.amount,t.date,t.type].join('|')));for(const t of rows){const key=[t.title,t.amount,t.date,t.type].join('|');if(seen.has(key))throw Error('发现重复记录，请检查账本或修改草稿，避免重复入账。');seen.add(key);}state.transactions.unshift(...rows);persist();closeModal();render();toast(`已保存 ${rows.length} 笔记录`);}else if(form.id==='watchlist-form'){state.watchlist=new FormData(form).getAll('watch');persist();closeModal();marketKey='';render();toast('自选已更新');}else if(form.id==='login-form'){doVerify();}else if(form.id==='vision-form'){const cfg=collectVisionCfg();if(!(cfg.baseUrl.startsWith('http://')||cfg.baseUrl.startsWith('https://')))throw Error('接口地址需以 http:// 或 https:// 开头');if(!cfg.model)throw Error('请填写模型名称');if(!cfg.key)throw Error('请填写 API Key');visionCfg=cfg;saveVisionCfg();render();toast('识图配置已保存，可以去“记一笔”里上传图片了');}}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}});
+if(!a.name)throw Error('请填写物品名称');if(form.dataset.categoryManual!=='1'&&(!form.dataset.id||form.dataset.nameChanged==='1'))a.category=classifyAsset(a.name,a.category).category;if(state.assets.some(x=>x.id===a.id))state.assets=state.assets.map(x=>x.id===a.id?a:x);else state.assets.push(a);persist();closeModal();render();toast('物品已保存，提醒已同步更新');}else if(form.id==='budget-form'){state.budget=toCents(new FormData(form).get('budget'));persist();closeModal();render();toast('月度预算已更新');}else if(form.id==='parsed-form'){const f=new FormData(form);const rows=parsed.map((t,i)=>{const title=String(f.get(`title-${i}`)).trim();if(!title)throw Error('请填写每一笔的交易名称');const category=String(f.get(`category-${i}`)||'');const currency=normalizeCurrency(f.get(`currency-${i}`)),originalAmount=toCents(f.get(`amount-${i}`)),rate=isForeign(currency)?Number(f.get(`rate-${i}`)):1;return {...t,currency,originalAmount,rate,title,amount:convertToCNY(originalAmount,rate),date:String(f.get(`date-${i}`)),type:String(f.get(`type-${i}`)),category,note:String(f.get(`note-${i}`)||t.note||'').trim().slice(0,160)};});const seen=new Set(state.transactions.map(t=>[t.title,t.amount,t.date,t.type].join('|')));for(const t of rows){const key=[t.title,t.amount,t.date,t.type].join('|');if(seen.has(key))throw Error('发现重复记录，请检查账本或修改草稿，避免重复入账。');seen.add(key);}state.transactions.unshift(...rows);persist();closeModal();render();toast(`已保存 ${rows.length} 笔记录`);}else if(form.id==='watchlist-form'){state.watchlist=new FormData(form).getAll('watch');persist();closeModal();marketKey='';render();toast('自选已更新');}else if(form.id==='login-form'){doVerify();}else if(form.id==='vision-form'){const cfg=collectVisionCfg();if(!(cfg.baseUrl.startsWith('http://')||cfg.baseUrl.startsWith('https://')))throw Error('接口地址需以 http:// 或 https:// 开头');if(!cfg.model)throw Error('请填写模型名称');if(!cfg.key)throw Error('请填写 API Key');if(!saveVisionCfg(cfg))throw Error('浏览器未能保存配置');render();toast('AI 服务配置已保存');}}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}});
 document.addEventListener('input',e=>{if(e.target.id==='tx-search'){txSearch=e.target.value;$('#ledger-body').innerHTML=transactionTable(filteredTx());$('#tx-count').textContent=filteredTx().length+' 笔';}if(e.target.id==='asset-search'){assetSearch=e.target.value;$('#asset-grid').innerHTML=assetCards();}});
-document.addEventListener('change',e=>{const id=e.target.id;if(id==='import-file'){importBackupFile(e.target.files[0]);e.target.value='';}if(id==='month-filter'&&e.target.value){month=e.target.value;render();}if(id==='type-filter'){txType=e.target.value;render();}if(id==='category-filter'){txCategory=e.target.value;render();}if(id==='asset-status'){assetStatus=e.target.value;render();}if(id==='receipt-input'){handleReceipt(e.target.files);e.target.value='';}if(id==='vision-provider'){const p=presetFor(e.target.value),base=$('#vision-base'),model=$('#vision-model');if(base&&p.baseUrl)base.value=p.baseUrl;if(model)model.value=p.models[0]||'';}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='import-file'){importBackupFile(e.target.files[0]);e.target.value='';}if(id==='month-filter'&&e.target.value){month=e.target.value;render();}if(id==='type-filter'){txType=e.target.value;render();}if(id==='category-filter'){txCategory=e.target.value;render();}if(id==='asset-status'){assetStatus=e.target.value;render();}if(id==='receipt-input'){handleReceipt(e.target.files);e.target.value='';}if(id==='vision-provider'){const p=presetFor(e.target.value),base=$('#vision-base'),model=$('#vision-model');if(base)base.value=p.baseUrl;if(model)model.value=p.models[0]||'';const form=e.target.form;form.elements.key.value='';updateVisionKeyHint(form);$('#vision-models').innerHTML=p.models.map(m=>'<option value="'+esc(m)+'">').join('');}});
 document.addEventListener('dragover',e=>{const z=e.target&&e.target.closest?e.target.closest('#upload-zone'):null;if(z){e.preventDefault();z.classList.add('dragover');}});
 document.addEventListener('dragleave',e=>{const z=e.target&&e.target.closest?e.target.closest('#upload-zone'):null;if(z)z.classList.remove('dragover');});
 document.addEventListener('drop',e=>{const z=e.target&&e.target.closest?e.target.closest('#upload-zone'):null;if(!z)return;e.preventDefault();z.classList.remove('dragover');const fs=e.dataTransfer&&e.dataTransfer.files?e.dataTransfer.files:null;if(fs&&fs.length)handleReceipt(fs);});
