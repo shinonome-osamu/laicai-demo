@@ -157,6 +157,7 @@
 .model-candidates{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .model-option{display:flex;align-items:center;gap:6px;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 
+.manual-menu summary{cursor:pointer}.manual-examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.manual-examples .button{white-space:normal;text-align:left}.manual-source{display:inline-block;color:var(--green);margin-top:6px;text-decoration:underline}
 .item-chat-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .item-chat-actions .button{min-width:0;justify-content:center;padding-inline:6px}
 @media(max-width:380px){.item-chat-actions{grid-template-columns:1fr}}
@@ -3392,6 +3393,110 @@ async function lookupDetailMarket() {
   } finally {d.marketLoading=false;button.disabled=false;}
 }
 
+// The build embeds the reviewed chapters so lookups also work on the single-file demo.
+const manualChapters = [{"model":"Sony WH-1000XM4","id":"sony-audio","title":"没有声音","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002753014.html","keywords":["没声","无声","没有声音","没声音","听不见","没响","不出声","没有反应的声音","不出声音","多点","双设备","切换设备","电脑没声","听不到"],"steps":["先确认播放设备正在播放，检查音量。如果手机和电脑同时连接耳机，暂停第一台设备并关闭其播放应用，再在第二台播放。第一台设备即使静音，也可能仍占用音频连接。","在电脑的声音设置中把输出设备切到这副耳机，然后重试。听音乐时需要蓝牙音乐连接；若使用音频线，检查插头是否插紧。","重新配对耳机与播放设备，或重新启动播放设备后再试。"]},{"model":"Sony WH-1000XM4","id":"sony-pair","title":"配对和连接 Bluetooth 设备","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752967.html","keywords":["配对","蓝牙","连不上","搜不到","找不到耳机","连接不上","无法连接","怎么连接","连接失败"],"steps":["让电量充足的耳机靠近要连接的设备（约 1 米内）。首次配对时开机即可；添加另一台设备时，按住电源键约 7 秒，等蓝灯连续双闪。","打开播放设备的蓝牙列表，选择 WH-1000XM4。如果先看到 LE_WH-1000XM4，请稍候，等不带 LE 的名称出现再选。"]},{"model":"Sony WH-1000XM4","id":"sony-charge","title":"无法进行充电","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002753016.html","keywords":["充不进","不充电","无法充电","充不上","充不进去","充不了","没充上"],"steps":["用随附的 USB Type-C 线连接耳机，检查耳机端和供电端是否插紧。使用电源适配器时，也检查它与插座的连接。","若由电脑供电，确认电脑已经开机并退出睡眠或休眠状态，再检查耳机是否开始充电。"]},{"model":"Sony WH-1000XM4","id":"sony-handoff","title":"初始化耳机以恢复出厂设置","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752993.html","keywords":["交付","交给买家","卖之前","转卖前","出售前","卖前","清除配对","清掉配对","清掉连接","清除连接","初始化","恢复出厂","解绑","送人","卖给别人"],"steps":["交付前若要清除所有配对，先确认可以清除个人设置：初始化会删除耳机内的全部配对记录，并恢复音量等出厂设置。断开 USB 线并关机，同时按住电源键和 CUSTOM 键至少 7 秒。蓝灯闪 4 次表示初始化完成。","初始化后，在原手机或电脑的蓝牙列表里删除这副耳机的旧配对信息。买家再次连接时需要重新配对。"]},{"model":"iPhone 13","id":"iphone-start","title":"无法开机或显示黑屏","url":"https://support.apple.com/zh-cn/116940","keywords":["开不了机","黑屏","死机","无响应","不开机","无法开机","开机没反应","屏幕不亮","开不起来"],"steps":["iPhone 13 黑屏无响应时，可先强制重新启动：快速按一下调高音量键，再快速按一下调低音量键，然后持续按侧边键，看到 Apple 标志后松开。","若仍无法开机，先充电一小时再试；如果显示低电量图标，检查供电配件并先充电半小时。完成排查仍无法启动，可联系 Apple 获取服务。"]},{"model":"iPhone 13","id":"iphone-charge","title":"iPhone 无法充电","url":"https://support.apple.com/zh-cn/108805","keywords":["充不进","不充电","无法充电","充不上","充不进去","充不了","充电没反应"],"steps":["检查线缆和适配器有无破损或弯针，有损坏就停用。连接可靠的插座，确认插紧后充电半小时。","如果还是无法开机或只显示电池图标，快速按一下音量加、再按一下音量减，随后按住侧边键直至出现 Apple 标志。继续充电半小时，仍无改善可联系 Apple 获取服务。"]},{"model":"iPhone 13","id":"iphone-handoff","title":"出售或赠送设备前的准备","url":"https://support.apple.com/zh-cn/109511","keywords":["交付","交给买家","卖之前","转卖前","出售前","卖前","清除数据","清空","个人资料","隐私","备份","抹掉","恢复出厂","退出账号","退出账户","送人","卖给别人"],"steps":["交付前先备份，并确认需要的资料已经转移。仍登录 iCloud 时不要逐张删除照片，这会同步删除其他设备上的副本。配过 Apple Watch 的话，先取消手表配对。","确认备份和转移完成后，按照官方指南中对应 iOS 版本的说明退出 Apple 账户。准备交付时，到「设置 → 通用 → 传输或还原 iPhone」选择「抹掉所有内容和设置」。这会清除本机个人数据。","完成交付准备后，从自己的受信任设备列表中移除旧 iPhone。改用非 Apple 手机时，另需注销 iMessage。"]},{"model":"iPhone 13","id":"iphone-lock","title":"交付时检查激活锁","url":"https://support.apple.com/zh-cn/108794","keywords":["激活锁","原机主","原所有者","已与物主锁定","买家无法激活","买家要我密码","你好界面"],"steps":["完成抹掉后应看到「你好」设置界面。如果进入设置时仍要求原机主的 Apple 账户，设备仍关联原账户。请由原机主按 Apple 指引移除关联，再让买家重新检查。"]}];
+// Store one indexed edition per browser. Read the bundled copy in private/offline storage modes.
+let manualDatabase;
+async function readManualChapters(model) {
+  const bundled=()=>manualChapters.filter(row=>row.model===model);
+  if(typeof indexedDB==='undefined') return bundled();
+  if(!manualDatabase) manualDatabase=new Promise((resolve,reject)=>{
+    const open=indexedDB.open('laicai.official-manuals',1);
+    open.onupgradeneeded=()=>{
+      const store=open.result.createObjectStore('chapters',{keyPath:'id'});
+      store.createIndex('model','model');
+      for(const chapter of manualChapters) store.put(chapter);
+    };
+    open.onsuccess=()=>resolve(open.result);
+    open.onerror=()=>reject(open.error);
+    open.onblocked=()=>reject(Error('手册数据库正被其他页面占用'));
+  });
+  try {
+    const db=await manualDatabase;
+    const rows=await new Promise((resolve,reject)=>{
+      const req=db.transaction('chapters').objectStore('chapters').index('model').getAll(model);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    return rows.length?rows:bundled();
+  } catch {return bundled();}
+}
+function manualModel(name) {
+  const value=String(name||'').normalize('NFKC').trim().toLowerCase();
+  if (/^(?:(?:sony|索尼)\s*)?wh[-\s‐‑–]?1000xm4(?:\s*(?:耳机|无线降噪耳机|头戴式耳机))*$/i.test(value)) return 'Sony WH-1000XM4';
+  if (/^(?:(?:apple|苹果)\s*)?iphone\s*13(?:\s*手机)?(?:\s*[(（]?\s*(?:128|256|512)\s*g(?:b)?\s*[)）]?)?$/i.test(value)) return 'iPhone 13';
+  return '';
+}
+
+function manualExamples(name) {
+  if (manualModel(name)==='Sony WH-1000XM4') return ['手机和电脑同时连接，电脑没声音怎么办？','交给买家前怎么清除配对记录？'];
+  if (manualModel(name)==='iPhone 13') return ['手机突然黑屏，先试什么？','交给买家前，怎么备份和清除数据？'];
+  return [];
+}
+
+async function searchManual(name,question,previous,explicit) {
+  const model=manualModel(name);
+  const known=manualChapters.filter(row=>row.model===model);
+  const q=question.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const last=known.find(row=>row.id===previous?.id);
+  const clarification=last && /^(?:我用的?是|用的是|是用|我是用|是通过|有线|无线|蓝牙连接|用线|插线|只连|同时连)/.test(q);
+  const follow=last && /^(试过|试了|按.*做了|还是|仍然|然后呢|下一步|继续|接下来|没用|不行|不管用|已经.*了|备份好了|备份完了|退出了|然后怎么办)/.test(q);
+  const business=/行情|文案|拍照|运费|退货|保修|成色|多少钱|划算|回收价|比较自售和回收|估价|转卖设置/.test(q);
+  const handover=/卖之前|卖前准备|(?:转卖|卖掉|出售|卖给|交给|卖这|卖了|出手|赠送|送人|交付|卖出去).{0,15}(?:之前|前|准备|清理|交付|买家|做什么)|(?:准备|明天|想把).{0,12}(?:卖掉|卖给|交付|送人)/.test(q);
+  const terms=known.map(row=>({row,score:row.keywords.reduce((n,k)=>n+(q.includes(k)?k.length:0),0)
+    +(handover && row.id.endsWith('-handoff')?8:0)})).sort((a,b)=>b.score-a.score);
+  const matched=terms.filter(hit=>hit.score>0).map(hit=>hit.row);
+  const technical=/说明书|手册|排查|坏了|还能不能(?:继续)?用|还能用吗|不能用|无法使用|怎么修|没反应|故障怎么办|开不了|没声|黑屏|不充电|充不进|配对|清除数据|初始化|恢复出厂|没声音|操作步骤/.test(q);
+  if ((business || /不对|更正|转卖信息|以上正确|^正确$|配件齐全|功能正常/.test(q)) && !/手册|说明书/.test(q)) return null;
+  if(last && /^(好了|好用了|恢复了|能用了|有声音了|解决了)[。！!啦了]*$/.test(q))
+    return {message:'既然已恢复，可以先继续使用，留意同一问题是否再次出现。'};
+  if (!explicit && !technical && !matched.length && !follow && !clarification && !handover) return null;
+  if (!model) return {message:'这件物品暂未收录官方手册。目前支持 Sony WH-1000XM4 和 iPhone 13。'};
+  const other=q.match(/(?:w[fh][-‐‑–]?\d{4}xm\d+|iphone\d+(?:(?:pro|max|mini|plus|e))*)/ig);
+  if(other?.some(part=>manualModel(part)!==model)) return {message:'当前物品是 '+model+'。问题中提到了其他型号，请从对应物品打开手册，以免套用不同设备的步骤。'};
+  if (/^(?:这件|这个|它)?(?:还能不能继续用|还能不能用|还能用吗|怎么排查)[？?。]*$/.test(q))
+    return {message:'你遇到了什么现象？例如'+manualExamples(model)[0]};
+  const next=follow && (!matched.length||matched[0]===last);
+  if(next && previous.step+1>=last.steps.length && !last.id.endsWith('handoff'))
+    return {message:'这一章节可核对的步骤已经试完。若问题仍在，可以带上已尝试的步骤联系品牌支持进一步检查。',source:last};
+  const rows=await readManualChapters(model);
+  if(next && previous.step+1>=last.steps.length && last.id.endsWith('handoff')) return {message:'这一章节的交付清单已经走完，可打开原文再核对一次。',source:last};
+  const ids=next||clarification?[last.id]:matched.map(row=>row.id);
+  const candidates=ids.length?ids.map(id=>rows.find(row=>row.id===id)).filter(Boolean):rows;
+  const step=next?previous.step+1:0;
+  const evidence=candidates.map(row=>({id:row.id,title:row.title,text:row.id.endsWith('handoff')||clarification?row.steps.join('\n'):row.steps[step]}));
+  return {model,candidates,evidence,step,follow:next,strong:next||matched.length>0};
+}
+
+async function answerManual(result,question,previous,session) {
+  if(result.message) return result;
+  const {model,candidates,evidence,step}=result;
+  const envelope={source:'item_manual',model,question:question.slice(0,450),previous:result.follow?previous.text.slice(0,220):'',evidence};
+  const empty='该型号已收录的官方章节未能确认这个问题。可补充具体现象，例如在哪一步遇到问题。';
+  let selected,answer;
+  try {
+    const res=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),
+      body:JSON.stringify({session,item:{model},query:JSON.stringify(envelope)})});
+    if(!res.ok) throw Error('助手暂不可用');
+    const payload=JSON.parse((await res.json()).answer);
+    if(payload.kind!=='manual') throw Error('回答格式不符');
+    selected=candidates.find(row=>row.id===payload.id);
+    if (!selected || typeof payload.answer!=='string' || !payload.answer.trim()) return {message:empty};
+    answer=payload.answer;
+  } catch {
+    if(!result.strong) return {message:'手册问答服务暂时不可用，请稍后重试。'};
+    selected=candidates[0];
+  }
+  // Keep the operation and its consequences together for handoff instructions.
+  const handoff=selected.id.endsWith('handoff') && !/不要|不想|不能|不抹|不清除|会不会|会丢|会删|影响|丢失|不备份/.test(question);
+  const passage=selected.steps[step];
+  if(handoff && result.follow) answer=passage;
+  else if(handoff) answer=selected.steps.map((line,i)=>(i+1)+'. '+line).join('\n');
+  else if(!answer || result.follow) answer=passage;
+  return {message:answer,source:selected,position:step};
+}
+
+
 async function openItemAssistant(id) {
  const asset=state.assets.find(x=>x.id===id);if(!asset)return;
  const item={model:String(asset.modelName||asset.name||'').slice(0,120)};
@@ -3405,11 +3510,12 @@ async function openItemAssistant(id) {
    '图标': asset.emoji, '备注': asset.note
  }).filter(([, value]) => value !== '' && value != null));
  let resaleForm=validResaleSettings(asset.resaleSettings)||{...initialResaleForm(asset),chosen:'',confirmed:false};
+ let manualLast=null;
  let listingShown=false,marketBusy=false,evidenceChanged=false,latestEvidence='';
  const marketQuery=q=>/^(?:请|帮我|请帮我)?(?:查(?:最新|同款|一下|询)?|刷新|更新)(?:一下|最新|同款|市场|二手)*(?:价格|报价|行情)[。？！?！!]*$/.test(q) || q==='确认调研';
  const firstMessage=(question,action='')=>JSON.stringify({source:'managed_item',profile,question,action});
  const full=new URL('https://udify.app/chat/An3YZhWDCZIfpF3A');full.searchParams.set('item_context',JSON.stringify({...item,profile}));
- openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>${esc(itemDecision(asset))}</p></div></div><div class="item-chat-actions" aria-label="物品助手快捷操作"><button type="button" class="button" data-chat-query="帮我写挂售文案">写挂售文案</button><button type="button" class="button" data-chat-query="给我一份转卖拍照清单">转卖拍照建议</button><button type="button" class="button" data-chat-query="查最新行情">查最新行情</button></div><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><details class="chat-resale"><summary>查看或修改转卖设置</summary><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：退货期限是什么时候？现在卖二手还划算吗？"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在Dify中打开助手</a></div>`,true);
+ openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>${esc(itemDecision(asset))}</p></div></div><div class="item-chat-actions" aria-label="物品助手快捷操作"><button type="button" class="button" data-chat-query="帮我写挂售文案">写挂售文案</button><button type="button" class="button" data-chat-query="给我一份转卖拍照清单">转卖拍照建议</button><button type="button" class="button" data-chat-query="查最新行情">查最新行情</button></div><details class="manual-menu"><summary>使用与转卖前准备</summary><div class="manual-examples">${manualExamples(resaleForm.chosen||resaleForm.keyword||item.model).map(q=>'<button type="button" class="button" data-chat-query="'+esc(q)+'">'+esc(q)+'</button>').join('')||'当前型号暂未收录官方手册。'}</div></details><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><details class="chat-resale"><summary>查看或修改转卖设置</summary><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：退货期限是什么时候？现在卖二手还划算吗？"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在Dify中打开助手</a></div>`,true);
  const root=document.querySelector('.item-chat'),log=root.querySelector('.item-chat-log'),form=root.querySelector('#item-chat-form'),input=root.querySelector('textarea'),button=form.querySelector('button'),error=root.querySelector('.item-chat-error');
  const session=crypto.randomUUID();let token='',busy=false;
  const add=(role,text)=>{const row=document.createElement('div');row.className='item-chat-message '+role;row.innerHTML='<small>'+(role==='user'?'你':'来财')+'</small>'+(role==='user'?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':renderGrowthText(text));log.append(row);log.scrollTop=log.scrollHeight;};
@@ -3461,6 +3567,26 @@ async function openItemAssistant(id) {
  refreshSettings();
 
  form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!input.value.trim())return;const query=input.value.trim();
+ busy=true;
+ let manual;
+ try { manual=await searchManual(item.model,query,manualLast,root.querySelector('.manual-menu')?.open); }
+ finally {busy=false;}
+ if(manual) {
+   input.value='';error.textContent='';busy=true;button.disabled=true;button.textContent='正在查手册…';add('user',query);
+   try {
+     const reply=await answerManual(manual,query,manualLast,session);
+     add('assistant',reply.message);
+     if(reply.source){
+       const link=document.createElement('a');link.className='manual-source';
+       link.textContent='官方手册 · '+reply.source.model+' · '+reply.source.title;
+       link.href=reply.source.url;link.target='_blank';link.rel='noopener noreferrer';
+       log.lastElementChild.append(link);log.scrollTop=log.scrollHeight;
+     }
+     manualLast=reply.position==null?null:{id:reply.source.id,step:reply.position,text:reply.message};
+   }finally{busy=false;button.disabled=false;button.innerHTML='发送 '+icon('arrow',14);if(root.isConnected)input.focus();}
+   return;
+ }
+ manualLast=null;
  const patch=resaleCorrections(query);
  const isCorrection=/(?:不对|不正确|有误|要改|需要修改|改成|改为|更正)/.test(query);
  if(isCorrection||Object.entries(patch).some(([k,v])=>!resaleForm.confirmed||resaleForm[k]!==v)){
