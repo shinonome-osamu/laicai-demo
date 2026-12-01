@@ -157,12 +157,15 @@
 .model-candidates{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .model-option{display:flex;align-items:center;gap:6px;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 
+</style>
+<style>
 .manual-menu summary{cursor:pointer}.manual-examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.manual-examples .button{white-space:normal;text-align:left}.manual-source{display:inline-block;color:var(--green);margin-top:6px;text-decoration:underline}
 .item-chat-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .item-chat-actions .button{min-width:0;justify-content:center;padding-inline:6px}
 @media(max-width:380px){.item-chat-actions{grid-template-columns:1fr}}
 .item-chat{display:flex;flex-direction:column;gap:14px}.item-chat-log{max-height:55vh;min-height:190px;overflow:auto;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px}.item-chat-message{padding:16px 18px;margin:0 0 14px;background:white;border:1px solid var(--line);border-radius:12px;font-size:12px;line-height:1.9;overflow-wrap:anywhere}.item-chat-message.user{background:#eef1e9;margin-left:28px}.item-chat-message small{display:block;color:var(--muted);margin-bottom:7px}.item-chat-message p{margin:0 0 10px}.item-chat-message p:last-child{margin:0}.item-chat-message ul,.item-chat-message ol{padding-left:20px}.chat-resale{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-size:13px}.chat-resale p{margin:0 0 8px;line-height:1.7}.item-chat .chat-resale form{display:grid;gap:10px;margin-top:12px}.item-chat .chat-resale [hidden]{display:none!important}.item-chat form{display:flex;gap:10px;align-items:flex-end}.item-chat textarea{flex:1;min-width:0;border:1px solid #e1e7d7;background:#f6f7f2;padding:11px 12px;border-radius:8px;color:var(--ink);font:inherit;font-size:12px}.item-chat textarea::placeholder{color:var(--muted)}.item-chat-error{margin:0;color:var(--red);font-size:12px}.item-chat-message strong{font-weight:600}
 </style>
+<style>.batch-actions{display:flex;gap:4px;flex-wrap:wrap}.batch-row small{overflow-wrap:anywhere}#fetch-rate-btn[hidden]{display:none}.setting-row select:is(#base-currency,#default-currency){font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--paper,#fff);max-width:45%}</style>
 <style>body[data-page="market"] .edu-v2 button:focus-visible,body[data-page="market"] .edu-v2 a:focus-visible,body[data-page="market"] .edu-v2 input:focus-visible,body[data-page="market"] .edu-v2 select:focus-visible,body[data-page="market"] .edu-v2 textarea:focus-visible{outline-color:#99be87}
 body[data-page="market"] .edu-v2 .sidebar{background:#eff6f2;border-right:1px solid #e0ede5;padding-top:30px}
 body[data-page="market"] .edu-v2 .brand{color:#425f4e;letter-spacing:.5px}
@@ -861,7 +864,10 @@ function totals(rows){return rows.reduce((a,t)=>{a[t.type==='income'?'income':'e
 function summarize(rows){const known=categories.map((name,i)=>({name,color:colors[i],amount:rows.filter(t=>t.type==='expense'&&t.category===name).reduce((s,t)=>s+t.amount,0)})).filter(x=>x.amount>0);const unknown=rows.filter(t=>t.type==='expense'&&!categories.includes(t.category)).reduce((s,t)=>s+t.amount,0);if(unknown>0)known.push({name:'未分类',color:'#c9cfc4',amount:unknown});return known.sort((a,b)=>b.amount-a.amount);}
 function inferCategory(text){if(/食|饭|餐|咖啡|奶茶|外卖|午|晚餐|超市便当/.test(text))return '餐饮美食';if(/车|地铁|交通|公交|打的/.test(text))return '交通出行';if(/电脑|手机|耳机|数码|键盘|平板/.test(text))return '数码家电';if(/书|课程|学|培训/.test(text))return '学习成长';if(/电影|游戏|游玩/.test(text))return '休闲娱乐';if(/日用|纸巾|水电|房租/.test(text))return '生活日用';if(/买|衣|鞋|包|购物/.test(text))return '购物消费';return '其他';}
 function parseText(text){const parts=text.split(/[，,；;\n。]/).map(s=>s.trim()).filter(Boolean);return parts.flatMap(s=>{const m=[...s.matchAll(/(?:[¥￥]\s*(\d+(?:\.\d{1,2})?)|(\d+(?:\.\d{1,2})?)\s*(?:元|块))/g)];if(m.length!==1)return [];const amount=toCents(m[0][1]||m[0][2]);return [{id:createId(),title:s.slice(0,60),amount,date:/昨天/.test(s)?shiftDate(today(),-1):today(),category:inferCategory(s),type:/收入|工资|奖学金|兼职到账/.test(s)?'income':'expense',note:'规则解析，请核对后保存'}];});}
-function seed(){const now=today(),month=now.slice(0,7);const tx=(id,title,amount,category,days,type='expense')=>({id,title,amount,category,date:shiftDate(now,-days),type,note:'演示样本'});return {version:1,budget:350000,transactions:[tx('t01','午间的一碗好面',2800,'餐饮美食',0),tx('t02','地铁通勤',600,'交通出行',0),tx('t03','周末咖啡',3200,'餐饮美食',1),tx('t04','Sony WH-1000XM4',129900,'数码家电',1),tx('t05','每周生活补给',8670,'生活日用',2),tx('t06','兼职收入',280000,'其他',2,'income'),tx('t07','电影与朋友',4500,'休闲娱乐',3),tx('t08','一本新书',5900,'学习成长',5),tx('t09','午后简餐',3850,'餐饮美食',6),tx('t10','帆布通勤包',16800,'购物消费',8),tx('t11','地铁月卡',15000,'交通出行',10),tx('t12','生活费',300000,'其他',12,'income'),tx('t13','周末采购',13260,'生活日用',14),tx('t14','朋友聚餐',15600,'餐饮美食',16)],assets:[{id:'a01',name:'Sony WH-1000XM4',category:'数码家电',emoji:'headphones',price:129900,date:shiftDate(now,-1),life:3,residual:15000,returnDate:shiftDate(now,6),warrantyDate:shiftDate(now,364),status:'使用中',txId:'t04',note:'演示物品',resale:null},{id:'a02',name:'iPhone 13',category:'数码家电',emoji:'phone',price:519900,date:shiftDate(now,-180),life:5,residual:80000,returnDate:'',warrantyDate:shiftDate(now,185),status:'使用中',txId:'',note:'学习和工作的好搭档 · 演示物品',resale:null}],watchlist:['gold','csi','fund'],seedMonth:month};}
+function sampleExchangeBatch(){
+ return {id:'sample-fx-usd-20261122',currency:'USD',foreignAmount:20000,paidCny:140000,feeCny:0,rate:7,date:'2026-11-22',note:'演示样本'};
+}
+function seed(){const now=today(),month=now.slice(0,7);const tx=(id,title,amount,category,days,type='expense')=>({id,title,amount,category,date:shiftDate(now,-days),type,note:'演示样本'});return {version:1,budget:350000,exchangeBatches:[sampleExchangeBatch()],transactions:[tx('t01','午间的一碗好面',2800,'餐饮美食',0),tx('t02','地铁通勤',600,'交通出行',0),tx('t03','周末咖啡',3200,'餐饮美食',1),tx('t04','Sony WH-1000XM4',129900,'数码家电',1),tx('t05','每周生活补给',8670,'生活日用',2),tx('t06','兼职收入',280000,'其他',2,'income'),tx('t07','电影与朋友',4500,'休闲娱乐',3),tx('t08','一本新书',5900,'学习成长',5),tx('t09','午后简餐',3850,'餐饮美食',6),tx('t10','帆布通勤包',16800,'购物消费',8),tx('t11','地铁月卡',15000,'交通出行',10),tx('t12','生活费',300000,'其他',12,'income'),tx('t13','周末采购',13260,'生活日用',14),tx('t14','朋友聚餐',15600,'餐饮美食',16)],assets:[{id:'a01',name:'Sony WH-1000XM4',category:'数码家电',emoji:'headphones',price:129900,date:shiftDate(now,-1),life:3,residual:15000,returnDate:shiftDate(now,6),warrantyDate:shiftDate(now,364),status:'使用中',txId:'t04',note:'演示物品',resale:null},{id:'a02',name:'iPhone 13',category:'数码家电',emoji:'phone',price:519900,date:shiftDate(now,-180),life:5,residual:80000,returnDate:'',warrantyDate:shiftDate(now,185),status:'使用中',txId:'',note:'学习和工作的好搭档 · 演示物品',resale:null}],watchlist:['gold','csi','fund'],seedMonth:month};}
 const markets=[{id:'csi',name:'沪深300',code:'sh000300',sym:'沪深300指数',unit:'指数点',sector:'宽基指数'},{id:'gold',name:'黄金ETF',code:'sh518880',sym:'黄金ETF',unit:'元 / 份',sector:'贵金属'},{id:'fund',name:'沪深300ETF',code:'sh510300',sym:'沪深300ETF',unit:'元 / 份',sector:'宽基指数'},{id:'tech',name:'科技ETF',code:'sh515000',sym:'科技ETF',unit:'元 / 份',sector:'科技'},{id:'china50',name:'上证50',code:'sh000016',sym:'上证50指数',unit:'指数点',sector:'宽基指数'},{id:'gemi',name:'创业板指',code:'sz399006',sym:'创业板指',unit:'指数点',sector:'科技'},{id:'nasdaq',name:'纳指ETF',code:'sh513100',sym:'纳斯达克100ETF',unit:'元 / 份',sector:'宽基指数'},{id:'dividend',name:'红利ETF',code:'sh510880',sym:'红利ETF',unit:'元 / 份',sector:'宽基指数'}];
 
 const BASE_CURRENCY = 'CNY';
@@ -1480,7 +1486,7 @@ function monthDelta(state, month) {
   return {prevMonth, prevExp: expenseOf(prevMonth), curExp: expenseOf(month)};
 }
 
-function generateInsights(state, month) {
+function generateInsights(state, month, formatAmount = cents => '¥'+formatYuan(cents)) {
   const rows = state.transactions.filter(t => t.date.startsWith(month));
   const totalsRow = totals(rows);
   if (!totalsRow.expense) return [];
@@ -1494,7 +1500,7 @@ function generateInsights(state, month) {
       out.push({
         code: 'trend',
         icon: 'trend',
-        text: '本月支出 ¥' + formatYuan(totalsRow.expense) + '，较 ' + delta.prevMonth.replace('-', '年') + ' 月' + (pct > 0 ? '上升' : '下降') + ' ' + Math.abs(pct) + '%。',
+        text: '本月支出 ' + formatAmount(totalsRow.expense) + '，较 ' + delta.prevMonth.replace('-', '年') + ' 月' + (pct > 0 ? '上升' : '下降') + ' ' + Math.abs(pct) + '%。',
         pct
       });
     }
@@ -1507,7 +1513,7 @@ function generateInsights(state, month) {
       out.push({
         code: 'top',
         icon: 'pie',
-        text: top.name + '占比最高（' + pct + '%），共 ¥' + formatYuan(top.amount) + '，可以留意这类支出是否超出预期。',
+        text: top.name + '占比最高（' + pct + '%），共 ' + formatAmount(top.amount) + '，可以留意这类支出是否超出预期。',
         category: top.name,
         pct
       });
@@ -1525,9 +1531,9 @@ function generateInsights(state, month) {
   const budget = Number(state.budget) || 0;
   if (budget > 0) {
     if (totalsRow.expense > budget) {
-      out.push({code: 'over', icon: 'wallet', text: '本月已支出 ¥' + formatYuan(totalsRow.expense) + '，超出预算 ¥' + formatYuan(totalsRow.expense - budget) + '，可以放慢节奏。', level: 'warn'});
+      out.push({code: 'over', icon: 'wallet', text: '本月已支出 ' + formatAmount(totalsRow.expense) + '，超出预算 ' + formatAmount(totalsRow.expense - budget) + '，可以放慢节奏。', level: 'warn'});
     } else if (totalsRow.expense > budget * 0.8) {
-      out.push({code: 'near', icon: 'wallet', text: '预算已使用 ' + Math.round(totalsRow.expense / budget * 100) + '%，接近 ¥' + formatYuan(budget) + ' 上限，留意剩余额度。', level: 'warn'});
+      out.push({code: 'near', icon: 'wallet', text: '预算已使用 ' + Math.round(totalsRow.expense / budget * 100) + '%，接近 ' + formatAmount(budget) + ' 上限，留意剩余额度。', level: 'warn'});
     }
   }
 
@@ -1574,13 +1580,13 @@ function resaleAdvice(candidates) {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function cleanTx(t) {
+  if (!t || typeof t !== 'object') return null;
   const amount = Number(t.amount);
   const date = String(t.date || '');
-  if (!t || typeof t !== 'object') return null;
   if (!String(t.title || '').trim()) return null;
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
   if (!DATE.test(date)) return null;
-  return {
+  const tx = {
     id: String(t.id || ''),
     title: String(t.title).trim().slice(0, 60),
     amount,
@@ -1588,6 +1594,61 @@ function cleanTx(t) {
     date,
     type: t.type === 'income' ? 'income' : 'expense',
     note: String(t.note || '').slice(0, 160)
+  };
+  // 保留外币信息：原币金额、币种、当时汇率与汇率来源，
+  // 否则导入后外币记录会被压平成 CNY，原币与换汇批次关联全部丢失。
+  const currency = normalizeCurrency(t.currency);
+  const originalAmount = Number(t.originalAmount);
+  if (isForeign(currency) && Number.isSafeInteger(originalAmount) && originalAmount > 0) {
+    tx.currency = currency;
+    tx.originalAmount = originalAmount;
+    const rate = Number(t.rate);
+    if (Number.isFinite(rate) && rate > 0 && rate <= 10000) tx.rate = rate;
+    tx.rateMode = ['manual', 'batch', 'reference'].includes(t.rateMode) ? t.rateMode : 'manual';
+    if (t.exchangeBatchId) tx.exchangeBatchId = String(t.exchangeBatchId);
+  }
+  return tx;
+}
+
+function cleanBatch(b) {
+  if (!b || typeof b !== 'object') return null;
+  const currency = normalizeCurrency(b.currency);
+  const foreignAmount = Number(b.foreignAmount);
+  const paidCny = Number(b.paidCny);
+  if (!b.id || !isForeign(currency)) return null;
+  if (!Number.isSafeInteger(foreignAmount) || foreignAmount <= 0) return null;
+  if (!Number.isSafeInteger(paidCny) || paidCny <= 0) return null;
+  const rate = Number(b.rate);
+  const feeCny = Number(b.feeCny);
+  return {
+    id: String(b.id || ''),
+    currency,
+    foreignAmount,
+    paidCny,
+    feeCny: Number.isSafeInteger(feeCny) && feeCny >= 0 ? feeCny : 0,
+    rate: Number.isFinite(rate) && rate > 0 ? rate : effectiveBatchRate(foreignAmount, paidCny, feeCny),
+    date: DATE.test(String(b.date || '')) ? String(b.date) : today(),
+    note: String(b.note || '').slice(0, 160)
+  };
+}
+
+function cleanPreferences(p) {
+  const src = (p && typeof p === 'object') ? p : {};
+  const base = normalizeCurrency(src.baseCurrency);
+  const def = normalizeCurrency(src.defaultCurrency);
+  const rates = {...REFERENCE_RATES};
+  if (src.rates && typeof src.rates === 'object') {
+    for (const [k, v] of Object.entries(src.rates)) {
+      const code = normalizeCurrency(k);
+      const n = Number(v);
+      if (isForeign(code) && Number.isFinite(n) && n > 0 && n <= 10000) rates[code] = n;
+    }
+  }
+  return {
+    baseCurrency: base,
+    defaultCurrency: def,
+    rates,
+    rateUpdatedAt: typeof src.rateUpdatedAt === 'string' ? src.rateUpdatedAt : ''
   };
 }
 
@@ -1631,16 +1692,21 @@ function parseBackup(text, fallbackBudget = 0) {
   }
   const txSrc = Array.isArray(data.transactions) ? data.transactions : [];
   const assetSrc = Array.isArray(data.assets) ? data.assets : [];
+  const batchSrc = Array.isArray(data.exchangeBatches) ? data.exchangeBatches : [];
   const transactions = txSrc.slice(0, 20000).map(cleanTx).filter(Boolean);
   const assets = assetSrc.slice(0, 5000).map(cleanAsset).filter(Boolean);
+  const exchangeBatches = batchSrc.slice(0, 2000).map(cleanBatch).filter(Boolean);
   const dropped = txSrc.length - transactions.length + (assetSrc.length - assets.length);
   const budget = Number(data.budget);
+  const preferences = cleanPreferences(data.preferences);
   return {
     state: {
       version: 1,
       budget: Number.isSafeInteger(budget) && budget > 0 ? budget : fallbackBudget,
       transactions,
       assets,
+      exchangeBatches,
+      preferences,
       watchlist: Array.isArray(data.watchlist) ? data.watchlist.filter(x => typeof x === 'string').slice(0, 20) : [],
       seedMonth: String(data.seedMonth || '').slice(0, 7) || today().slice(0, 7)
     },
@@ -1667,11 +1733,18 @@ function mergeStates(current, incoming) {
     if (a.id) seenAsset.add(a.id);
     return true;
   });
+  const seenBatch = new Set((current.exchangeBatches || []).map(b => b.id).filter(Boolean));
+  const addedBatches = (incoming.exchangeBatches || []).filter(b => {
+    if (b.id && seenBatch.has(b.id)) return false;
+    if (b.id) seenBatch.add(b.id);
+    return true;
+  });
   return {
     state: {
       ...current,
       transactions: [...added, ...current.transactions],
       assets: [...current.assets, ...addedAssets],
+      exchangeBatches: [...(current.exchangeBatches || []), ...addedBatches],
       watchlist: current.watchlist
     },
     added: added.length,
@@ -1679,6 +1752,7 @@ function mergeStates(current, incoming) {
     duplicates
   };
 }
+
 
 
 function notificationSupport(win) {
@@ -5626,6 +5700,11 @@ const money=(c,d=2)=>(c/100).toLocaleString('zh-CN',{minimumFractionDigits:d,max
 const dateLabel=(d)=>d?d.replaceAll('-','.'):'未设置';
 let storageOK=true,state;
 try {const raw=localStorage.getItem(KEY);state=raw?JSON.parse(raw):seed();if(!Array.isArray(state.transactions)||!Array.isArray(state.assets)||!Array.isArray(state.watchlist))throw Error();}catch {state=seed();storageOK=false;}
+if(!Array.isArray(state.exchangeBatches)){
+ const example=seed().transactions;
+ const originalDemo=example.length===state.transactions.length&&example.every(t=>state.transactions.some(row=>row.id===t.id&&row.note==='演示样本'&&row.title===t.title&&row.amount===t.amount));
+ state.exchangeBatches=originalDemo?[sampleExchangeBatch()]:[];
+}
 let quoteLoader=null,newsLoader=null,marketKey='',cloudClient=null,cloudUser=null,cloudError='',otp=null,pendingCloud=null,notifChecked=false;
 let page='home',month=today().slice(0,7),chartMode='week',txSearch='',txCategory='',txType='',assetSearch='',assetStatus='',newsTab='live',modalMode='',editTxId='',parsed=[],recognition=null,returnFocus=null,saveTimer;
 
@@ -5648,6 +5727,7 @@ document.addEventListener('change',e=>{
  const f=e.target.closest('#asset-form');
  if(f&&e.target.name==='emoji')f.dataset.iconManual=e.target.value==='auto'?'':'1';
  if(f&&e.target.name==='category')f.dataset.categoryManual='1';
+ if(e.target.closest('#parsed-form') && e.target.name?.startsWith('date-'))hydrateDraftRates();
  if(e.target.matches('.draft-currency'))updateDraftFx(Number(e.target.dataset.idx),true);
 });
 
@@ -5663,15 +5743,15 @@ function monthPicker(){return `<div class="month-picker"><button data-action="mo
 function stat(label,value,caption,ic){return `<article class="stat-card"><div><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-caption">${caption}</div></div><span class="stat-icon">${icon(ic,18)}</span></article>`;}
 function render(){document.body.dataset.page=location.hash.slice(1)||'home';page=navs.some(n=>n[0]===location.hash.slice(1))?location.hash.slice(1):'home';$('#nav').innerHTML=navs.map(([id,label,ic])=>`<a href="#${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(ic,19)}<span>${label}</span></a>`).join('');$('#breadcrumb').textContent=navs.find(n=>n[0]===page)[1];$('#bell').innerHTML=icon('bell',19)+(reminderItems().length?'<i class="notification-dot"></i>':'');$('#main').innerHTML=({home:homePage,ledger:ledgerPage,assets:assetsPage,market:marketPage,settings:settingsPage}[page])();if(page==='assets')ensureAssetRanges();renderUserUI();if(page==='market')ensureMarketData();checkDueNotifs();if(!storageOK)$('#main').insertAdjacentHTML('afterbegin','<div class="notice amber">浏览器存储不可用，当前修改仅在本次会话有效，请及时导出备份。</div>');}
 function plant(){return `<svg class="hero-art" viewBox="0 0 200 170" fill="none" aria-hidden="true"><ellipse cx="109" cy="152" rx="65" ry="9" fill="#092c24" opacity=".3"/><path d="M66 100h83l-12 49H78Z" fill="#728a60"/><path d="M66 100h83v9H66z" fill="#9aae7b"/><path d="M108 101V39M108 77c-27 1-49-12-48-35 30 0 48 12 48 35Z" stroke="#c4d5a4" stroke-width="1.5"/><path d="M109 62c3-26 23-42 46-39-2 25-21 42-46 39Z" fill="#8fa671"/><path d="M106 78C80 79 58 65 60 42c30 0 48 12 46 36Z" fill="#a1b580"/><path d="m108 62 37-31M106 78 69 48" stroke="#cfddae"/><circle cx="48" cy="111" r="18" fill="#b4bc77"/><circle cx="48" cy="111" r="13" stroke="#d6d99e"/><path d="M48 103v16m-5-11 5 4 5-4m-9 5h8" stroke="#e7e9b9"/><path d="M142 122h30v7h-30zm-5 8h35v7h-35zm0 8h35v7h-35z" fill="#9baf78" stroke="#b8c894"/></svg>`;}
-function homePage(){const rows=monthRows(),t=totals(rows),balance=t.income-t.expense,assetsValue=state.assets.reduce((s,a)=>s+valuation(a),0),budgetPct=Math.round(t.expense/state.budget*100),largest=summarize(rows)[0];return `${heading('把生活，理明白。','记下每一笔花费，也照顾好每一件拥有。',monthPicker())}<div class="intro-grid"><section class="hero"><div class="hero-content"><div class="hero-kicker">${icon('wallet',16)} 本月结余</div><div class="hero-amount"><span>¥</span>${money(balance)}</div><div class="hero-bottom"><div>本月收入<strong>＋ ¥ ${money(t.income)}</strong></div><div>本月支出<strong>－ ¥ ${money(t.expense)}</strong></div></div></div><span class="hero-chip">${rows.length} 笔生活记录</span>${plant()}</section><section class="summary-side"><div><div class="tip-tag">${icon('leaf',16)} 来财生活小观察</div><h2>${largest?`${esc(largest.name)}，<br>是本月花费最多的地方。`:'从第一笔记录，<br>慢慢看清生活的轮廓。'}</h2><p>${largest?`已记录 ¥${money(largest.amount)}。回看这些花费，看看哪些让你觉得值得。`:'不必事事精打细算，先从记录今天的一顿饭开始。'}</p></div><div class="tip-footer"><span class="tiny">基于当前所选月份的账本</span><button class="text-button" data-action="ledger">看看明细 ${icon('arrow',13)}</button></div></section></div><div class="stat-grid">${stat('本月预算剩余',`¥ ${money(state.budget-t.expense,0)}`,`已使用 ${budgetPct}% <button class="text-button" style="padding:0 0 0 5px;font-size:9px" data-action="budget">调整预算</button>`,'wallet')}${stat('当前物品估值',`¥ ${money(assetsValue,0)}`,`${state.assets.filter(a=>!['已售出','已回收'].includes(a.status)).length} 件持有物品 · 按折旧估算`,'box')}${stat('即将到期',`${reminderItems().length} <span style="font-size:13px">项提醒</span>`,'未来30天内的退货 / 保修期限','clock')}</div>${insightPanel()}<div class="grid-two"><section class="panel"><div class="panel-head"><h2>收支的节奏</h2><div class="segmented"><button data-action="chart-week" class="${chartMode==='week'?'active':''}">近7天</button><button data-action="chart-month" class="${chartMode==='month'?'active':''}">本月</button></div></div><div class="chart-key"><span><i></i>支出</span><span><i></i>收入</span></div>${trendChart(rows)}<div class="chart-footer"><span>${chartMode==='week'?'所选月份内最近7天':'所选月份每日收支'} · 单位：元</span><span>每一笔小事，都算数。</span></div></section><section class="panel"><div class="panel-head"><h2>钱都花在哪儿</h2><span class="sub">${month.slice(5)} 月支出</span></div>${categoryChart(rows)}</section></div><div class="grid-two"><section class="panel"><div class="panel-head"><h2>最近的几笔 <span class="sub">生活正在发生</span></h2><button class="text-button" data-action="ledger">全部记录 ${icon('arrow',13)}</button></div>${transactionTable([...rows].sort(sortTx).slice(0,5),false)}</section><section class="panel"><div class="panel-head"><h2>记得照顾你的物品</h2><button class="text-button" data-action="assets">我的物品 ${icon('arrow',13)}</button></div>${renderReminders(2)}<div style="margin-top:12px">${state.assets.filter(a=>!['已售出','已回收'].includes(a.status)).slice(0,2).map(a=>`<div class="asset-mini"><span class="object-icon">${icon(a.emoji&&a.emoji!=='box'?a.emoji:classifyAsset(a.name).icon,25)}</span><div><strong>${esc(a.name)}</strong><small>${esc(a.status)} · 已陪伴 ${Math.max(0,daysBetween(a.date,today()))} 天</small></div><div class="mini-value">¥ ${money(valuation(a),0)}<small>折旧估值</small></div></div>`).join('')}</div></section></div><div class="notice">${icon('info',15)}<span>初始账目与物品为示例样本。你的修改保存在当前浏览器；行情与快讯来自公开接口，AI 识图需要你在设置里自行配置。</span></div>`;}
-function trendChart(rows){const end=month===today().slice(0,7)?today():`${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}`;const n=chartMode==='week'?7:Number(end.slice(-2));const dates=Array.from({length:n},(_,i)=>shiftDate(end,i-n+1));const data=dates.map(d=>totals(rows.filter(t=>t.date===d)));const max=Math.max(10000,...data.map(t=>Math.max(t.income,t.expense)));const W=520,H=154,left=42,plot=465,step=plot/n;const ticks=[0,.5,1];return `<div class="trend"><svg role="img" aria-label="每日收入与支出柱状图" viewBox="0 0 ${W} 184" preserveAspectRatio="none">${ticks.map(f=>`<path d="M${left} ${H-125*f}H515" stroke="#edf0e5" stroke-dasharray="3 5"/><text x="0" y="${H-125*f+3}">${Math.round(max*f/100).toLocaleString()}</text>`).join('')}${data.map((t,i)=>{const x=left+i*step+step*.22,w=Math.max(2,Math.min(13,step*.24));return `<g><title>${dates[i]}：支出 ${money(t.expense)} 元，收入 ${money(t.income)} 元</title><rect x="${x}" y="${H-t.expense/max*125}" width="${w}" height="${t.expense/max*125}" rx="2" fill="#497b5c"/><rect x="${x+w+2}" y="${H-t.income/max*125}" width="${w}" height="${t.income/max*125}" rx="2" fill="#d5e4b8"/>${n<=7||i%5===0||i===n-1?`<text text-anchor="middle" x="${left+i*step+step/2}" y="177">${dates[i].slice(5).replace('-','/')}</text>`:''}</g>`;}).join('')}</svg></div>`;}
-function categoryChart(rows){const list=summarize(rows),sum=list.reduce((s,x)=>s+x.amount,0);if(!sum)return `<div class="empty">${icon('leaf',30)}还没有支出，第一笔从今天开始。</div>`;let p=0;const gradient=list.map(c=>{const start=p;p+=c.amount/sum*100;return `${c.color} ${start}% ${p}%`;}).join(',');return `<div class="category-layout"><div class="donut" style="background:conic-gradient(${gradient})" role="img" aria-label="支出分类占比"><div class="donut-center"><small>总支出</small><strong>¥${money(sum,0)}</strong></div></div><div class="category-legend">${list.slice(0,5).map(c=>`<div class="legend-row"><i class="legend-dot" style="background:${c.color}"></i>${c.name}<strong>¥${money(c.amount,0)}</strong><small>${Math.round(c.amount/sum*100)}%</small></div>`).join('')}${list.length>5?`<small style="font-size:9px;color:#a0aa90">另有 ${list.length-5} 个分类，详见账本</small>`:''}</div></div>`;}
+function homePage(){const rows=monthRows(),t=totals(rows),balance=t.income-t.expense,assetsValue=state.assets.reduce((s,a)=>s+valuation(a),0),budgetPct=Math.round(t.expense/state.budget*100),largest=summarize(rows)[0];return `${heading('把生活，理明白。','记下每一笔花费，也照顾好每一件拥有。',monthPicker())}<div class="intro-grid"><section class="hero"><div class="hero-content"><div class="hero-kicker">${icon('wallet',16)} 本月结余</div><div class="hero-amount"><span>${baseMark()}</span>${ledgerMoney(balance)}</div><div class="hero-bottom"><div>本月收入<strong>＋ ${baseMark()} ${ledgerMoney(t.income)}</strong></div><div>本月支出<strong>－ ${baseMark()} ${ledgerMoney(t.expense)}</strong></div></div></div><span class="hero-chip">${rows.length} 笔生活记录</span>${plant()}</section><section class="summary-side"><div><div class="tip-tag">${icon('leaf',16)} 来财生活小观察</div><h2>${largest?`${esc(largest.name)}，<br>是本月花费最多的地方。`:'从第一笔记录，<br>慢慢看清生活的轮廓。'}</h2><p>${largest?`已记录 ${baseMark()}${ledgerMoney(largest.amount)}。回看这些花费，看看哪些让你觉得值得。`:'不必事事精打细算，先从记录今天的一顿饭开始。'}</p></div><div class="tip-footer"><span class="tiny">基于当前所选月份的账本</span><button class="text-button" data-action="ledger">看看明细 ${icon('arrow',13)}</button></div></section></div><div class="stat-grid">${stat('本月预算剩余',`${baseMark()} ${ledgerMoney(state.budget-t.expense,0)}`,`已使用 ${budgetPct}% <button class="text-button" style="padding:0 0 0 5px;font-size:9px" data-action="budget">调整预算</button>`,'wallet')}${stat('当前物品估值',`${baseMark()} ${ledgerMoney(assetsValue,0)}`,`${state.assets.filter(a=>!['已售出','已回收'].includes(a.status)).length} 件持有物品 · 按折旧估算`,'box')}${stat('即将到期',`${reminderItems().length} <span style="font-size:13px">项提醒</span>`,'未来30天内的退货 / 保修期限','clock')}</div>${insightPanel()}<div class="grid-two"><section class="panel"><div class="panel-head"><h2>收支的节奏</h2><div class="segmented"><button data-action="chart-week" class="${chartMode==='week'?'active':''}">近7天</button><button data-action="chart-month" class="${chartMode==='month'?'active':''}">本月</button></div></div><div class="chart-key"><span><i></i>支出</span><span><i></i>收入</span></div>${trendChart(rows)}<div class="chart-footer"><span>${chartMode==='week'?'所选月份内最近7天':'所选月份每日收支'} · 单位：${baseCurrency()}</span><span>每一笔小事，都算数。</span></div></section><section class="panel"><div class="panel-head"><h2>钱都花在哪儿</h2><span class="sub">${month.slice(5)} 月支出</span></div>${categoryChart(rows)}</section></div><div class="grid-two"><section class="panel"><div class="panel-head"><h2>最近的几笔 <span class="sub">生活正在发生</span></h2><button class="text-button" data-action="ledger">全部记录 ${icon('arrow',13)}</button></div>${transactionTable([...rows].sort(sortTx).slice(0,5),false)}</section><section class="panel"><div class="panel-head"><h2>记得照顾你的物品</h2><button class="text-button" data-action="assets">我的物品 ${icon('arrow',13)}</button></div>${renderReminders(2)}<div style="margin-top:12px">${state.assets.filter(a=>!['已售出','已回收'].includes(a.status)).slice(0,2).map(a=>`<div class="asset-mini"><span class="object-icon">${icon(a.emoji&&a.emoji!=='box'?a.emoji:classifyAsset(a.name).icon,25)}</span><div><strong>${esc(a.name)}</strong><small>${esc(a.status)} · 已陪伴 ${Math.max(0,daysBetween(a.date,today()))} 天</small></div><div class="mini-value">${baseMark()} ${ledgerMoney(valuation(a),0)}<small>折旧估值</small></div></div>`).join('')}</div></section></div><div class="notice">${icon('info',15)}<span>初始账目与物品为示例样本。你的修改保存在当前浏览器；行情与快讯来自公开接口，AI 识图需要你在设置里自行配置。</span></div>`;}
+function trendChart(rows){const end=month===today().slice(0,7)?today():`${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()}`;const n=chartMode==='week'?7:Number(end.slice(-2));const dates=Array.from({length:n},(_,i)=>shiftDate(end,i-n+1));const data=dates.map(d=>totals(rows.filter(t=>t.date===d)));const max=Math.max(10000,...data.map(t=>Math.max(t.income,t.expense)));const W=520,H=154,left=42,plot=465,step=plot/n;const ticks=[0,.5,1];return `<div class="trend"><svg role="img" aria-label="每日收入与支出柱状图" viewBox="0 0 ${W} 184" preserveAspectRatio="none">${ticks.map(f=>`<path d="M${left} ${H-125*f}H515" stroke="#edf0e5" stroke-dasharray="3 5"/><text x="0" y="${H-125*f+3}">${ledgerMoney(max*f,0)}</text>`).join('')}${data.map((t,i)=>{const x=left+i*step+step*.22,w=Math.max(2,Math.min(13,step*.24));return `<g><title>${dates[i]}：支出 ${ledgerMoney(t.expense)} ${baseCurrency()}，收入 ${ledgerMoney(t.income)} ${baseCurrency()}</title><rect x="${x}" y="${H-t.expense/max*125}" width="${w}" height="${t.expense/max*125}" rx="2" fill="#497b5c"/><rect x="${x+w+2}" y="${H-t.income/max*125}" width="${w}" height="${t.income/max*125}" rx="2" fill="#d5e4b8"/>${n<=7||i%5===0||i===n-1?`<text text-anchor="middle" x="${left+i*step+step/2}" y="177">${dates[i].slice(5).replace('-','/')}</text>`:''}</g>`;}).join('')}</svg></div>`;}
+function categoryChart(rows){const list=summarize(rows),sum=list.reduce((s,x)=>s+x.amount,0);if(!sum)return `<div class="empty">${icon('leaf',30)}还没有支出，第一笔从今天开始。</div>`;let p=0;const gradient=list.map(c=>{const start=p;p+=c.amount/sum*100;return `${c.color} ${start}% ${p}%`;}).join(',');return `<div class="category-layout"><div class="donut" style="background:conic-gradient(${gradient})" role="img" aria-label="支出分类占比"><div class="donut-center"><small>总支出</small><strong>${baseMark()}${ledgerMoney(sum,0)}</strong></div></div><div class="category-legend">${list.slice(0,5).map(c=>`<div class="legend-row"><i class="legend-dot" style="background:${c.color}"></i>${c.name}<strong>${baseMark()}${ledgerMoney(c.amount,0)}</strong><small>${Math.round(c.amount/sum*100)}%</small></div>`).join('')}${list.length>5?`<small style="font-size:9px;color:#a0aa90">另有 ${list.length-5} 个分类，详见账本</small>`:''}</div></div>`;}
 function renderReminders(limit=100){const rs=reminderItems().slice(0,limit);return rs.length?rs.map(r=>`<div class="reminder"><span class="reminder-icon">${icon('clock',21)}</span><div><strong>${esc(r.a.name)} · ${r.type}提醒</strong><p>${dateLabel(r.date)} ${r.type==='退货'?'前确认是否需要退货':'保修到期，请提前检查物品'}</p></div><span class="days">${r.days===0?'今天到期':`${r.days}天后`}</span></div>`).join(''):'<div class="empty">'+icon('check',24)+'近期没有到期事项，安心享受生活。</div>';}
 function txIcon(t){return t.type==='income'?'income':t.category==='餐饮美食'?'food':t.category==='交通出行'?'transit':t.category==='数码家电'?'headphones':t.category==='学习成长'?'book':'bag';}
 function sortTx(a,b){return b.date.localeCompare(a.date);}
-function transactionTable(rows,actions=true){if(!rows.length)return `<div class="empty">${icon('book',32)}这里还没有记录。记下第一笔，让生活有迹可循。<br><button class="text-button" data-action="add-tx">＋ 记一笔</button></div>`;return `<div class="table-wrap"><table class="tx-table"><thead><tr><th>交易 / 商户</th><th>分类</th><th>日期</th><th>金额</th>${actions?'<th>操作</th>':''}</tr></thead><tbody>${rows.map(t=>`<tr><td><div class="tx-title"><span class="category-icon ${t.category==='餐饮美食'?'food':t.category==='数码家电'?'tech':'transit'}">${icon(txIcon(t),16)}</span><div><strong>${esc(t.title)}</strong><small>${t.type==='income'?'收入':'支出'}${t.currency?` · 原币 ${esc(t.currency)} ${(t.originalAmount/100).toFixed(2)}`:''}${t.note==='演示样本'?' · 示例记录':''}${state.assets.some(a=>a.txId===t.id)?' · 已关联物品':''}</small></div></div></td><td><span class="category-pill">${esc(t.category||'未分类')}</span></td><td>${dateLabel(t.date).slice(5)}</td><td class="amount ${t.type==='income'?'income':''}">${t.type==='income'?'+':'−'} ¥${money(t.amount)}</td>${actions?`<td class="actions-cell"><button class="icon-button" data-action="edit-tx" data-id="${esc(t.id)}" aria-label="编辑 ${esc(t.title)}">${icon('edit',14)}</button><button class="icon-button" data-action="delete-tx" data-id="${esc(t.id)}" aria-label="删除 ${esc(t.title)}">${icon('trash',14)}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;}
+function transactionTable(rows,actions=true){if(!rows.length)return `<div class="empty">${icon('book',32)}这里还没有记录。记下第一笔，让生活有迹可循。<br><button class="text-button" data-action="add-tx">＋ 记一笔</button></div>`;return `<div class="table-wrap"><table class="tx-table"><thead><tr><th>交易 / 商户</th><th>分类</th><th>日期</th><th>金额</th>${actions?'<th>操作</th>':''}</tr></thead><tbody>${rows.map(t=>`<tr><td><div class="tx-title"><span class="category-icon ${t.category==='餐饮美食'?'food':t.category==='数码家电'?'tech':'transit'}">${icon(txIcon(t),16)}</span><div><strong>${esc(t.title)}</strong><small>${t.type==='income'?'收入':'支出'}${isForeign(t.currency)&&Number.isSafeInteger(t.originalAmount)?` · 原币 ${esc(t.currency)} ${(t.originalAmount/100).toFixed(2)}`:''}${t.note==='演示样本'?' · 示例记录':''}${state.assets.some(a=>a.txId===t.id)?' · 已关联物品':''}</small></div></div></td><td><span class="category-pill">${esc(t.category||'未分类')}</span></td><td>${dateLabel(t.date).slice(5)}</td><td class="amount ${t.type==='income'?'income':''}">${t.type==='income'?'+':'−'} ${baseMark()}${ledgerMoney(t.amount)}</td>${actions?`<td class="actions-cell"><button class="icon-button" data-action="edit-tx" data-id="${esc(t.id)}" aria-label="编辑 ${esc(t.title)}">${icon('edit',14)}</button><button class="icon-button" data-action="delete-tx" data-id="${esc(t.id)}" aria-label="删除 ${esc(t.title)}">${icon('trash',14)}</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;}
 function filteredTx(){return monthRows().filter(t=>(!txSearch||`${t.title} ${t.note} ${t.category}`.includes(txSearch))&&(!txCategory||t.category===txCategory)&&(!txType||t.type===txType)).sort(sortTx);}
-function ledgerPage(){const t=totals(monthRows());return `${heading('每一笔，都有去处。','记录小日常，慢慢看见你的消费习惯。',`<button class="button" data-action="export-csv">${icon('download',15)} 导出账本</button>`)}<div class="stat-grid">${stat('本月收入',`¥ ${money(t.income)}`,'用努力，攒下一点底气。','income')}${stat('本月支出',`¥ ${money(t.expense)}`,`${monthRows().filter(t=>t.type==='expense').length} 笔支出记录`,'expense')}${stat('本月结余',`¥ ${money(t.income-t.expense)}`,'收入 − 支出，不代表账户余额','wallet')}</div><div class="toolbar"><label class="search">${icon('search',16)}<input id="tx-search" placeholder="搜索商户、备注或分类" value="${esc(txSearch)}" aria-label="搜索账目"></label><input type="month" id="month-filter" value="${month}" aria-label="账目月份"><select id="type-filter" aria-label="收支类型"><option value="">全部收支</option><option value="expense" ${txType==='expense'?'selected':''}>支出</option><option value="income" ${txType==='income'?'selected':''}>收入</option></select><select id="category-filter" aria-label="交易分类"><option value="">全部分类</option>${categories.map(c=>`<option ${txCategory===c?'selected':''}>${c}</option>`).join('')}</select></div><section class="panel"><div class="panel-head"><h2>我的交易记录</h2><span class="sub" id="tx-count">${filteredTx().length} 笔</span></div><div id="ledger-body">${transactionTable(filteredTx())}</div></section><p class="panel-note">统计单位：人民币；外币记录保留原币金额与入账汇率。文字记账可用本地规则或 AI 理解；截图可用 AI 识图。所有识别结果都先生成草稿，确认后才入账。</p>`;}
+function ledgerPage(){const t=totals(monthRows());return `${heading('每一笔，都有去处。','记录小日常，慢慢看见你的消费习惯。',`<button class="button" data-action="export-csv">${icon('download',15)} 导出账本</button>`)}<div class="stat-grid">${stat('本月收入',`${baseMark()} ${ledgerMoney(t.income)}`,'用努力，攒下一点底气。','income')}${stat('本月支出',`${baseMark()} ${ledgerMoney(t.expense)}`,`${monthRows().filter(t=>t.type==='expense').length} 笔支出记录`,'expense')}${stat('本月结余',`${baseMark()} ${ledgerMoney(t.income-t.expense)}`,'收入 − 支出，不代表账户余额','wallet')}</div><div class="toolbar"><label class="search">${icon('search',16)}<input id="tx-search" placeholder="搜索商户、备注或分类" value="${esc(txSearch)}" aria-label="搜索账目"></label><input type="month" id="month-filter" value="${month}" aria-label="账目月份"><select id="type-filter" aria-label="收支类型"><option value="">全部收支</option><option value="expense" ${txType==='expense'?'selected':''}>支出</option><option value="income" ${txType==='income'?'selected':''}>收入</option></select><select id="category-filter" aria-label="交易分类"><option value="">全部分类</option>${categories.map(c=>`<option ${txCategory===c?'selected':''}>${c}</option>`).join('')}</select></div><section class="panel"><div class="panel-head"><h2>我的交易记录</h2><span class="sub" id="tx-count">${filteredTx().length} 笔</span></div><div id="ledger-body">${transactionTable(filteredTx())}</div></section><p class="panel-note">统计单位：${baseCurrency()}。外币记录保留原币金额与入账汇率。文字记账可用本地规则或 AI 理解；截图可用 AI 识图。所有识别结果都先生成草稿，确认后才入账。</p>`;}
 function filteredAssets(){return state.assets.filter(a=>(!assetSearch||a.name.includes(assetSearch))&&(!assetStatus||a.status===assetStatus));}
 function assetCards(){return assetCardsV2();}
 function assetsPage(){return assetsPageV2();}
@@ -5716,7 +5796,7 @@ function renderMarketOnly(){
   const el=$('#main');
   if(el){const notice=el.querySelector('[data-file-notice]');el.innerHTML=marketPage();if(notice)el.prepend(notice);}
 }
-function settingsPage(){const t=totals(monthRows());return `${heading('按你的方式，慢慢来。','管理预算与数据，了解这份账本的边界。')}<div class="settings-grid"><section class="panel"><div class="panel-head"><h2>本月预算</h2><button class="text-button" data-action="budget">调整 ${icon('edit',13)}</button></div><div class="stat-value">¥ ${money(state.budget,0)}</div><div class="progress"><span style="width:${t.expense/state.budget*100}%"></span></div><div class="budget-detail">当前查看 ${month}，已支出 ¥${money(t.expense)}<br>剩余 ¥${money(state.budget-t.expense)} · 月度预算为统一设置</div><div class="setting-row"><div><strong>默认币种</strong><small>默认人民币；支持人民币与 12 种外币。外币保留原币金额和汇率，折合人民币后统计。</small></div><select id="default-currency" aria-label="默认交易币种">${currencyOptions(state.preferences?.defaultCurrency||'CNY')}</select></div><div class="setting-row"><div><strong>日期与提醒</strong><small>Asia/Shanghai · 到期提醒在站内展示</small></div><span class="status-label">本地日期计算</span></div><div class="setting-row"><div><strong>到期浏览器通知</strong><small>退货 / 保修 7 天内到期时提醒一次，需要浏览器授权。</small></div><button class="button small" data-action="notif">${notificationLabel(window)}</button></div></section><section class="panel"><div class="panel-head"><h2>数据与备份</h2>${icon('wallet',17)}</div><div class="setting-row"><div><strong>浏览器本地保存</strong><small>刷新后保留；换设备、无痕浏览或清除浏览器数据后不会同步。</small></div><span class="status-label">${storageOK?'可用':'不可用'}</span></div><div class="setting-row"><div><strong>完整数据备份</strong><small>导出账目、物品和预算的 JSON 文件。</small></div><button class="button small" data-action="export-json">${icon('download',13)} 导出</button></div><div class="setting-row"><div><strong>导入备份</strong><small>从 JSON 备份恢复，可合并或覆盖。</small></div><input type="file" id="import-file" accept="application/json,.json" hidden aria-label="选择备份文件"><button class="button small" data-action="import-json">导入</button></div><div class="setting-row"><div><strong>交易账本导出</strong><small>导出全部月份的 CSV，可在表格软件中打开。</small></div><button class="button small" data-action="export-csv">导出 CSV</button></div><div class="setting-row"><div><strong>重新体验示例</strong><small>覆盖当前浏览器中的全部修改，请先备份。</small></div><button class="button small danger" data-action="reset">重置</button></div></section>${accountPanel()}${visionPanel()}<section class="panel"><div class="panel-head"><h2>服务连接状态</h2><span class="tag">诚实的演示模式</span></div>${[['云端同步',cloudUser?'已登录':'未登录',cloudUser?'可上传 / 恢复账目':'登录后可跨设备找回'],['AI 识图 / 口语理解',visionReady(visionCfg)?'已配置':'未配置',visionReady(visionCfg)?'调用 '+visionCfg.model+' 生成草稿，不会自动入账':'在“设置 → AI 服务配置”填写接口、模型和 API Key，识图与文字理解共用'],['语音输入','浏览器能力','依赖浏览器支持，可能使用浏览器供应商服务'],['行情','腾讯行情','实时，可能延迟'],['快讯','新浪财经','实时，可能延迟'],['二手价格','转转','结合转转行情与物品状态生成建议']].map(([a,b,c])=>`<div class="setting-row"><div><strong>${a}</strong><small>${c}</small></div><span class="status-label off">${b}</span></div>`).join('')}</section><section class="panel"><div class="panel-head"><h2>关于来财</h2>${icon('leaf',19)}</div><h2 style="font-size:22px;font-weight:500;line-height:1.7;margin:25px 0">把每一笔花费，<br>变成更明白的生活。</h2><p class="modal-description">Lai Cai 是连接日常记账与物品生命周期的个人财务助手。本版用于产品体验与课程演示，后续可以接入真实数据库、识别服务与数据来源。</p><p class="panel-note">版本 0.6.0 · Local-first<br>初始账目和物品为演示样本。截图只在你点击识别时发送给你自己配置的模型服务商，应用本身不上传、不保存图片。请避免在共享设备上保存 API Key。</p></section></div>`;}
+function settingsPage(){const t=totals(monthRows());return `${heading('按你的方式，慢慢来。','管理预算与数据，了解这份账本的边界。')}<div class="settings-grid"><section class="panel"><div class="panel-head"><h2>本月预算</h2><button class="text-button" data-action="budget">调整 ${icon('edit',13)}</button></div><div class="stat-value">${baseMark()} ${ledgerMoney(state.budget,0)}</div><div class="progress"><span style="width:${t.expense/state.budget*100}%"></span></div><div class="budget-detail">当前查看 ${month}，已支出 ${baseMark()}${ledgerMoney(t.expense)}<br>剩余 ${baseMark()}${ledgerMoney(state.budget-t.expense)} · 月度预算为统一设置</div><div class="setting-row"><div><strong>日期与提醒</strong><small>Asia/Shanghai · 到期提醒在站内展示</small></div><span class="status-label">本地日期计算</span></div><div class="setting-row"><div><strong>到期浏览器通知</strong><small>退货 / 保修 7 天内到期时提醒一次，需要浏览器授权。</small></div><button class="button small" data-action="notif">${notificationLabel(window)}</button></div></section><section class="panel"><div class="panel-head"><h2>数据与备份</h2>${icon('wallet',17)}</div><div class="setting-row"><div><strong>浏览器本地保存</strong><small>刷新后保留；换设备、无痕浏览或清除浏览器数据后不会同步。</small></div><span class="status-label">${storageOK?'可用':'不可用'}</span></div><div class="setting-row"><div><strong>完整数据备份</strong><small>导出账目、换汇批次、币种设置、物品和预算的 JSON 文件。</small></div><button class="button small" data-action="export-json">${icon('download',13)} 导出</button></div><div class="setting-row"><div><strong>导入备份</strong><small>从 JSON 备份恢复，可合并或覆盖。</small></div><input type="file" id="import-file" accept="application/json,.json" hidden aria-label="选择备份文件"><button class="button small" data-action="import-json">导入</button></div><div class="setting-row"><div><strong>交易账本导出</strong><small>导出全部月份的 CSV，可在表格软件中打开。</small></div><button class="button small" data-action="export-csv">导出 CSV</button></div><div class="setting-row"><div><strong>重新体验示例</strong><small>覆盖当前浏览器中的全部修改，请先备份。</small></div><button class="button small danger" data-action="reset">重置</button></div></section>${currencyPanel()}${accountPanel()}${visionPanel()}<section class="panel"><div class="panel-head"><h2>服务连接状态</h2><span class="tag">诚实的演示模式</span></div>${[['云端同步',cloudUser?'已登录':'未登录',cloudUser?'可上传 / 恢复账目':'登录后可跨设备找回'],['AI 识图 / 口语理解',visionReady(visionCfg)?'已配置':'未配置',visionReady(visionCfg)?'调用 '+visionCfg.model+' 生成草稿，不会自动入账':'在“设置 → AI 服务配置”填写接口、模型和 API Key，识图与文字理解共用'],['语音输入','浏览器能力','依赖浏览器支持，可能使用浏览器供应商服务'],['行情','腾讯行情','实时，可能延迟'],['快讯','新浪财经','实时，可能延迟'],['二手价格','转转','结合转转行情与物品状态生成建议']].map(([a,b,c])=>`<div class="setting-row"><div><strong>${a}</strong><small>${c}</small></div><span class="status-label off">${b}</span></div>`).join('')}</section><section class="panel"><div class="panel-head"><h2>关于来财</h2>${icon('leaf',19)}</div><h2 style="font-size:22px;font-weight:500;line-height:1.7;margin:25px 0">把每一笔花费，<br>变成更明白的生活。</h2><p class="modal-description">Lai Cai 是连接日常记账与物品生命周期的个人财务助手。本版用于产品体验与课程演示，后续可以接入真实数据库、识别服务与数据来源。</p><p class="panel-note">版本 0.6.0 · Local-first<br>初始账目和物品为演示样本。截图只在你点击识别时发送给你自己配置的模型服务商，应用本身不上传、不保存图片。请避免在共享设备上保存 API Key。</p></section></div>`;}
 function imageModalBody(){
   const ready=visionReady(visionCfg);
   const hint=ready
@@ -5744,14 +5824,14 @@ async function hydrateDraftRates(){
   for(let i=0;i<parsed.length;i++){
     const t=parsed[i];
     if(!t)continue;
-    const code=normalizeCurrency(t.currency);
+    const code=normalizeCurrency(document.querySelector('.draft-currency[data-idx="'+i+'"]')?.value||t.currency);
     if(!isForeign(code))continue;
     const rateInput=document.querySelector(`.draft-rate[data-idx="${i}"]`);
     const amtInput=document.querySelector(`.draft-amount[data-idx="${i}"]`);
     const note=document.querySelector(`[data-fold-note="${i}"]`);
     if(!rateInput||!amtInput)continue;
     if(rateInput.dataset.dirty==='1')continue;
-    const date=t.date||today();
+    const date=document.querySelector('[name="date-'+i+'"]')?.value||t.date||today();
     const cacheKey=code+'|'+date;
     let rate=draftRateCache.get(cacheKey);
     if(rate===undefined){
@@ -5769,14 +5849,14 @@ async function hydrateDraftRates(){
       draftRateState[i]={rate,source:'cache',date,fetched:true};
     }
     const sel=document.querySelector(`.draft-currency[data-idx="${i}"]`);
-    if(!sel||normalizeCurrency(sel.value)!==code)continue;
+    if(!sel||normalizeCurrency(sel.value)!==code||document.querySelector('[name="date-'+i+'"]')?.value!==date||rateInput!==document.querySelector('.draft-rate[data-idx="'+i+'"]'))continue;
     if(rateInput.dataset.dirty==='1')continue;
     rateInput.value=rate;
     if(note&&Number(amtInput.value)>0)note.textContent=draftNote(i,code,amtInput.value,rate);
   }
 }
 function draftForm(records,source,notice){
-  return `<div class="notice" style="margin-top:20px">${icon('info',14)}${notice}</div><form id="parsed-form">${records.map((t,i)=>{const foreign=isForeign(normalizeCurrency(t.currency));const rate=t.rate?t.rate:((state.preferences?.rates||{})[t.currency]||referenceRate(t.currency));return `<div class="parse-card"><div class="parse-card-head"><span>待确认记录 ${i+1}</span><span>${esc(source)}</span></div><div class="form-grid">${field('交易名称',`<input name="title-${i}" maxlength="60" required value="${esc(t.title)}">`,true)}${field('币种',`<select name="currency-${i}" data-idx="${i}" class="draft-currency"><option value="CNY">CNY · 人民币</option>${SUPPORTED.map(c=>`<option value="${c}" ${normalizeCurrency(t.currency)===c?'selected':''}>${c}</option>`).join('')}</select>`)}${field(foreign?'原币金额':'金额（元）',`<input name="amount-${i}" class="draft-amount" data-idx="${i}" type="number" min="0.01" step="0.01" required value="${t.amount?t.amount/100:''}">`)}${field('汇率（1 原币 = CNY）',`<input name="rate-${i}" class="draft-rate" data-idx="${i}" type="number" min="0.000001" step="0.000001" value="${rate}" ${foreign?'':'style="display:none"'}>`,false,`draft-rate-field-${i}`)}${field('类型',`<select name="type-${i}"><option value="expense" ${t.type==='expense'?'selected':''}>支出</option><option value="income" ${t.type==='income'?'selected':''}>收入</option></select>`)}${field('分类',`<select name="category-${i}">${categoryOptions(t.category)}</select>`)}${field('日期',`<input name="date-${i}" type="date" required value="${esc(t.date)}">`)}${field('备注',`<input name="note-${i}" maxlength="160" value="${esc(t.note||'')}" placeholder="商户、人数、AA 或请客">`,true)}</div>${foreign?`<p class="panel-note" data-fold-note="${i}">${draftNote(i,normalizeCurrency(t.currency),t.amount/100,rate)}</p>`:`<p class="panel-note" data-fold-note="${i}" style="display:none"></p>`}</div>`;}).join('')}<div class="form-error" id="form-error" role="alert"></div><div class="form-actions"><button class="button primary" type="submit">确认并保存 ${records.length} 笔</button></div></form>`;
+  return `<div class="notice" style="margin-top:20px">${icon('info',14)}${notice}</div><form id="parsed-form">${records.map((t,i)=>{const foreign=isForeign(normalizeCurrency(t.currency));const rate=t.rate?t.rate:((state.preferences?.rates||{})[t.currency]||referenceRate(t.currency));return `<div class="parse-card"><div class="parse-card-head"><span>待确认记录 ${i+1}</span><span>${esc(source)}</span></div><div class="form-grid">${field('交易名称',`<input name="title-${i}" maxlength="60" required value="${esc(t.title)}">`,true)}${field('币种',`<select name="currency-${i}" data-idx="${i}" class="draft-currency"><option value="CNY">CNY · 人民币</option>${SUPPORTED.map(c=>`<option value="${c}" ${normalizeCurrency(t.currency)===c?'selected':''}>${c}</option>`).join('')}</select>`)}${field(foreign?'原币金额':'金额（元）',`<input name="amount-${i}" class="draft-amount" data-idx="${i}" type="number" min="0.01" step="0.01" required value="${t.amount?t.amount/100:''}">`)}${field('汇率（1 原币 = CNY）',`<input name="rate-${i}" class="draft-rate" data-idx="${i}" type="number" min="0.00000001" step="any" value="${rate}" ${foreign?'':'style="display:none"'}>`,false,`draft-rate-field-${i}`)}${field('类型',`<select name="type-${i}"><option value="expense" ${t.type==='expense'?'selected':''}>支出</option><option value="income" ${t.type==='income'?'selected':''}>收入</option></select>`)}${field('分类',`<select name="category-${i}">${categoryOptions(t.category)}</select>`)}${field('日期',`<input name="date-${i}" type="date" required value="${esc(t.date)}">`)}${field('备注',`<input name="note-${i}" maxlength="160" value="${esc(t.note||'')}" placeholder="商户、人数、AA 或请客">`,true)}</div>${foreign?`<p class="panel-note" data-fold-note="${i}">${draftNote(i,normalizeCurrency(t.currency),t.amount/100,rate)}</p>`:`<p class="panel-note" data-fold-note="${i}" style="display:none"></p>`}</div>`;}).join('')}<div class="form-error" id="form-error" role="alert"></div><div class="form-actions"><button class="button primary" type="submit">确认并保存 ${records.length} 笔</button></div></form>`;
 }
 function updateDraftFx(idx,currencyChanged=false){
   const sel=document.querySelector(`.draft-currency[data-idx="${idx}"]`);
@@ -5792,6 +5872,7 @@ function updateDraftFx(idx,currencyChanged=false){
     delete rateInput.dataset.dirty;
   }
   if(rateField)rateField.style.display=foreign?'':'none';
+  if(rateInput)rateInput.style.display=foreign?'':'none';
   if(note){
     note.style.display=foreign?'':'none';
     if(foreign&&amtInput&&Number(amtInput.value)>0&&rateInput&&Number(rateInput.value)>0){
@@ -6050,7 +6131,7 @@ async function testVision(){
 let importPayload=null;
 function insightPanel(){
   if(!monthRows().length)return '';
-  const list=generateInsights(state,month);
+  const list=generateInsights(state,month,cents=>baseMark()+' '+ledgerMoney(cents,0));
   if(!list.length)return '';
   return `<section class="panel insight-panel"><div class="panel-head"><h2>${icon('trend',16)} 本月消费洞察</h2><span class="tag">本地分析</span></div><div class="insight-list">${list.map(o=>`<div class="insight-item"><span class="insight-icon">${icon(o.icon,17)}</span><p>${esc(o.text)}</p></div>`).join('')}</div></section>`;
 }
@@ -6342,22 +6423,187 @@ function closeModal(){recognition?.stop();recognition=null;uploadURLs.forEach(u=
 function field(label,content,full=false){return `<label class="field ${full?'full':''}">${label}${content}</label>`;}
 function categoryOptions(value='其他'){return `${value?'':'<option value="" selected>未分类（可稍后补）</option>'}`+categories.map(c=>`<option ${c===value?'selected':''}>${c}</option>`).join('');}
 
-function currencyOptions(selected='CNY'){return ['CNY',...SUPPORTED].map(c=>`<option value="${c}" ${c===selected?'selected':''}>${c}${c==='CNY'?' · 人民币':''}</option>`).join('');}
-function txFields(t){
- const c=normalizeCurrency(t?.currency||state.preferences?.defaultCurrency||'CNY');
- const data=t?{...t,amount:t.originalAmount||t.amount}:undefined;
- return baseTxFields(data)+`<div class="form-grid">${field('交易币种',`<select name="currency" id="tx-currency">${currencyOptions(c)}</select>`)}${field('汇率（1 原币 = 人民币）',`<input name="rate" id="tx-rate" type="number" min="0.000001" step="any" value="${t?.rate||referenceRate(c)}" required>`)}<p class="panel-note">上方金额填写原币金额。人民币汇率为 1；外币可填写实际支付汇率。保存后按此汇率折合人民币统计。</p></div>`;
+const baseCurrency = () => normalizeCurrency(state.preferences?.baseCurrency);
+const baseMark = () => baseCurrency() === 'CNY' ? '¥' : baseCurrency();
+function ledgerRate(code) {
+  return code === 'CNY' ? 1 : Number(state.preferences?.rates?.[code]) || referenceRate(code);
 }
-function readTx(form){const d=baseReadTx(form),f=new FormData(form),currency=normalizeCurrency(f.get('currency')),rate=isForeign(currency)?Number(f.get('rate')):1;return {...d,currency,originalAmount:d.amount,rate,amount:convertToCNY(d.amount,rate)};}
-document.addEventListener('change',async e=>{
- if(e.target.id==='default-currency'){state.preferences={...(state.preferences||{}),defaultCurrency:normalizeCurrency(e.target.value)};persist();toast('默认交易币种已更新');}
- if(e.target.id==='tx-currency'){
-  const code=normalizeCurrency(e.target.value),input=$('#tx-rate');input.value=referenceRate(code);
-  if(isForeign(code)){try{const r=await fetchReferenceRate(code,'CNY');if($('#tx-currency')?.value===code&&input===document.querySelector('#tx-rate'))input.value=r.rate;}catch{toast('在线汇率暂不可用，请核对并填写实际汇率');}}
- }
+function ledgerMoney(cents, digits = 2) {
+  return money(cents / ledgerRate(baseCurrency()), digits);
+}
+function currencyOptions(selected = 'CNY', foreignOnly = false) {
+  return (foreignOnly ? SUPPORTED : ['CNY', ...SUPPORTED]).map(code =>
+    `<option value="${code}" ${code === selected ? 'selected' : ''}>${code}${code === 'CNY' ? ' · 人民币' : ''}</option>`
+  ).join('');
+}
+const expandedBatchIds = new Set();
+const batches = () => state.exchangeBatches || [];
+function batchSpent(id, exceptId) {
+  return state.transactions.reduce((sum, t) => sum + (t.exchangeBatchId === id && t.id !== exceptId && t.type === 'expense' ? t.originalAmount : 0), 0);
+}
+function exchangeBatchRows() {
+  return batches().map(b => {
+    const remaining = Math.max(0, b.foreignAmount - batchSpent(b.id));
+    const open = remaining > 0 || expandedBatchIds.has(b.id);
+    const action = (name, label, img) => `<button class="icon-button" type="button" data-action="exchange-${name}" data-id="${esc(b.id)}" aria-label="${label}">${icon(img,15)}</button>`;
+    return `<div class="setting-row batch-row"><div><strong>${esc(b.currency)} ${money(b.foreignAmount)} ${remaining ? '' : '· 已用完'}</strong>
+      ${open ? `<small>${esc(b.date)} · 剩余 ${money(remaining)} ${esc(b.currency)}<br>含费成本率 ${Number(b.rate).toFixed(6)} CNY · 实付及费用 ¥${money(b.paidCny+b.feeCny)} ${esc(b.note)}</small>` : ''}</div>
+      <div class="batch-actions">${action('edit','编辑换汇','edit')}${action('delete','删除换汇','trash')}${remaining ? '' : action('toggle',open?'收起详情':'展开详情',open?'left':'right')}</div></div>`;
+  }).join('');
+}
+function currencyPanel() {
+  const updated = state.preferences?.rateUpdatedAt;
+  return `<section class="panel"><div class="panel-head"><h2>币种与真实花销</h2><span class="tag">${baseCurrency()}</span></div>
+    <div class="setting-row"><div><strong>基准币种</strong><small>总览和账本按同一参考汇率展示。历史入账金额保留人民币口径。</small></div><select id="base-currency" aria-label="基准币种">${currencyOptions(baseCurrency())}</select></div>
+    <div class="setting-row"><div><strong>默认交易币种</strong><small>新建手动账目时预选，每笔均可调整。</small></div><select id="default-currency" aria-label="默认交易币种">${currencyOptions(normalizeCurrency(state.preferences?.defaultCurrency))}</select></div>
+    <div class="setting-row"><div><strong>实时参考汇率</strong><small>${updated ? '最近联网更新 '+esc(new Date(updated).toLocaleString('zh-CN')) : '当前使用内置参考值'}。按交易日期查询时优先使用公开中间价。</small></div><button class="button small" data-action="rates-refresh">更新汇率</button></div>
+    <div class="setting-row"><div><strong>旅行换汇批次</strong><small>记录实付、手续费和外币到账金额，后续消费按该批次的实际成本入账。</small></div><button class="button small" data-action="exchange-add">添加换汇</button></div>${exchangeBatchRows()}<div class="notice">${icon('info',14)}公开接口提供参考中间价。以实际成本记账时，可选换汇批次或填写成交汇率。</div></section>`;
+}
+function exchangeBatchModal(id = '') {
+  const b = batches().find(entry => entry.id === id);
+  const base = baseCurrency();
+  const paymentField = (name, cents, fee) => `<input name="${name}" type="number" min="${fee?'0':'0.01'}" step="0.01" required value="${cents == null ? (fee?'0':'') : (cents / ledgerRate(base) / 100).toFixed(2)}">`;
+  openModal(b ? '编辑换汇批次' : '记录一次旅行换汇','实际支付填写手续费以外的金额。换汇本身不计作消费，关联支出后扣减外币余额。',`<form id="exchange-form" data-id="${esc(id)}"><div class="form-grid">
+    ${field('到账币种',`<select name="currency">${currencyOptions(b?.currency || 'USD',true)}</select>`)}
+    ${field('外币实际到账',`<input name="foreignAmount" type="number" min="0.01" step="0.01" required value="${b ? (b.foreignAmount/100).toFixed(2) : ''}">`)}
+    ${field('实际支付（'+base+'）',paymentField('paidBase',b?.paidCny,false))}
+    ${field('手续费（'+base+'）',paymentField('feeBase',b?.feeCny,true))}
+    ${field('换汇日期',`<input name="date" type="date" max="${today()}" value="${esc(b?.date||today())}" required>`)}
+    ${field('备注',`<input name="note" maxlength="100" value="${esc(b?.note||'')}" placeholder="例如：旅行购汇">`)}</div>
+    <div id="form-error" class="form-error" role="alert"></div><div class="form-actions"><button type="button" class="button" data-action="close">取消</button><button class="button primary" type="submit">保存换汇批次</button></div></form>`);
+}
+function detachBatch(id) {
+  for (const t of state.transactions) if (t.exchangeBatchId === id) {
+    delete t.exchangeBatchId;
+    t.rateMode = 'manual';
+  }
+}
+function saveExchange(form) {
+  const f = new FormData(form), id = form.dataset.id;
+  const previous = batches().find(b => b.id === id);
+  const currency = normalizeCurrency(f.get('currency'));
+  const foreignAmount = toCents(f.get('foreignAmount'));
+  const payment = (name, original) => {
+    const value = f.get(name);
+    const rate = ledgerRate(baseCurrency());
+    if (original != null && Number(value).toFixed(2) === (original/rate/100).toFixed(2)) return original;
+    return name === 'feeBase' && Number(value) === 0 ? 0 : Math.round(toCents(value)*rate);
+  };
+  const paidCny = payment('paidBase',previous?.paidCny), feeCny = payment('feeBase',previous?.feeCny);
+  const date = String(f.get('date'));
+  if (!isForeign(currency) || !DATE.test(date) || date > today()) throw Error('请核对到账币种和换汇日期');
+  const rate = effectiveBatchRate(foreignAmount,paidCny,feeCny);
+  if (rate > 10000) throw Error('请核对换汇金额和手续费');
+  if (previous?.currency === currency && foreignAmount < batchSpent(id)) throw Error('到账金额不能低于已关联的消费金额');
+  const batch = {id:id||createId(),currency,foreignAmount,paidCny,feeCny,rate,date,note:String(f.get('note')||'').trim().slice(0,100)};
+  if (previous && previous.currency !== currency) detachBatch(id);
+  state.exchangeBatches = previous ? batches().map(b => b.id === id ? batch : b) : [...batches(),batch];
+}
+function rateSourceOptions(selected) {
+  const option = (value, label) => `<option value="${esc(value)}" ${value===selected?'selected':''}>${esc(label)}</option>`;
+  const items = batches().map(b => option(b.id,`${b.currency} · ${b.date} · 剩余 ${money(Math.max(0,b.foreignAmount-batchSpent(b.id, editTxId)))}`)).join('');
+  return option('reference','交易日参考价') + option('manual','手动汇率') + (items ? `<optgroup label="旅行换汇批次">${items}</optgroup>` : '');
+}
+function txFields(t) {
+  const code = normalizeCurrency(t ? t.currency : state.preferences?.defaultCurrency);
+  const source = t?.exchangeBatchId || t?.rateMode || (t && isForeign(code) ? 'manual' : 'reference');
+  const original = t?.originalAmount || t?.amount;
+  return `<div class="form-grid">
+    ${field('交易名称',`<input name="title" maxlength="60" required value="${esc(t?.title||'')}" placeholder="例如：午饭、地铁">`,true)}
+    ${field('交易币种',`<select name="currency" id="tx-currency">${currencyOptions(code)}</select>`)}
+    ${field('原币金额',`<input name="originalAmount" id="tx-original" type="number" step="0.01" min="0.01" required value="${original ? original/100 : ''}">`)}
+    ${field('成本来源',`<select name="exchangeBatchId" id="tx-wallet">${rateSourceOptions(source)}</select>`)}
+    ${field('汇率（1 原币 = CNY）',`<input name="rate" id="tx-rate" type="number" step="any" min="0.00000001" max="10000" value="${Number(t?.rate)||ledgerRate(code)}" required>`)}
+    ${field('收支类型',`<select name="type"><option value="expense">支出</option><option value="income" ${t?.type==='income'?'selected':''}>收入</option></select>`)}
+    ${field('分类',`<select name="category">${categoryOptions(t?t.category:'其他')}</select>`)}
+    ${field('交易日期',`<input name="date" id="tx-date" type="date" value="${esc(t?.date||today())}" required>`)}
+    ${field('备注',`<input name="note" maxlength="160" value="${esc(t?.note||'')}">`,true)}</div>
+    <p class="panel-note" id="fx-note" aria-live="polite"></p><button type="button" class="button small" id="fetch-rate-btn" data-action="fetch-tx-rate">重新获取交易日汇率</button>`;
+}
+function readTx(form) {
+  const f = new FormData(form), title = String(f.get('title')||'').trim(), date = String(f.get('date'));
+  if (!title || !DATE.test(date)) throw Error('请核对交易名称和日期');
+  const currency = normalizeCurrency(f.get('currency')), originalAmount = toCents(f.get('originalAmount'));
+  const source = f.get('exchangeBatchId'), type = String(f.get('type'));
+  const batch = batches().find(b => b.id === source);
+  if (batch && (batch.currency !== currency || type !== 'expense')) throw Error('换汇批次仅能用于同币种支出');
+  if (batch && originalAmount > batch.foreignAmount-batchSpent(batch.id,editTxId)) throw Error('消费金额超过这个换汇批次的可用余额');
+  const rate = currency === 'CNY' ? 1 : Number(f.get('rate'));
+  const amount = convertToCNY(originalAmount,rate);
+  if (amount < 1 || !Number.isSafeInteger(amount)) throw Error('折合人民币金额须至少为 0.01 元');
+  return {title,date,category:String(f.get('category')||''),type,note:String(f.get('note')||'').trim(),currency,originalAmount,amount,rate,rateMode:batch?'batch':source==='manual'?'manual':'reference',...(batch?{exchangeBatchId:batch.id}:{})};
+}
+let rateRequest = 0;
+function updateFxFields() {
+  const form = $('#tx-form');
+  if (!form) return;
+  const {currency,exchangeBatchId,rate,originalAmount} = form.elements;
+  const foreign = isForeign(currency.value), mode = exchangeBatchId.value;
+  rate.readOnly = !foreign || mode !== 'manual';
+  $('#fetch-rate-btn').hidden = !foreign || mode !== 'reference';
+  const cents = Math.round(Number(originalAmount.value)*100);
+  const folded = Math.round(cents*Number(rate.value));
+  form.querySelector('[type="submit"]').disabled = form.dataset.ratePending === '1';
+  const info = form.dataset.rateInfo || (mode==='manual'?'手动汇率': mode==='reference'?'参考汇率':'批次成本率，含手续费');
+  $('#fx-note').textContent = foreign ? `折合人民币 ¥${money(folded || 0)} · ${info}` : '人民币按原金额入账。';
+}
+async function loadTransactionRate() {
+  const form = $('#tx-form');
+  if (!form) return;
+  const {currency,date,exchangeBatchId,rate} = form.elements;
+  const code = currency.value, day = date.value;
+  if (!isForeign(code) || exchangeBatchId.value !== 'reference' || !DATE.test(day)) return;
+  const request = ++rateRequest;
+  rate.value = ledgerRate(code);
+  form.dataset.ratePending = '1';
+  form.dataset.rateInfo = '正在查询交易日汇率';
+  updateFxFields();
+  let info;
+  try { info = await fetchReferenceRate(code,'CNY',day); } catch {}
+  if (form !== $('#tx-form') || request !== rateRequest || currency.value !== code || date.value !== day || exchangeBatchId.value !== 'reference') return;
+  delete form.dataset.ratePending;
+  if (info) rate.value = info.rate;
+  form.dataset.rateInfo = info ? `${info.source==='Mirror'?'备用源':'Frankfurter'} · 数据日期 ${info.date||day}` : '联网查询失败，使用已保存或内置参考值';
+  updateFxFields();
+}
+async function refreshLedgerRates() {
+  const button = document.querySelector('[data-action="rates-refresh"]');
+  if (button) button.disabled = true;
+  const entries = await Promise.allSettled(SUPPORTED.map(async code => [code,(await fetchReferenceRate(code,'CNY')).rate]));
+  const ok = entries.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  if (ok.length) {
+    state.preferences = {...state.preferences,rates:{...state.preferences?.rates,...Object.fromEntries(ok)},rateUpdatedAt:new Date().toISOString()};
+    persist();
+  }
+  render();
+  toast(ok.length===SUPPORTED.length?'参考汇率已更新':ok.length?`已更新 ${ok.length} 种汇率，其余沿用原参考值`:'在线汇率暂不可用，已保留原参考值');
+}
+document.addEventListener('change',e=>{
+  const {id,value}=e.target;
+  if (id==='base-currency' || id==='default-currency') {
+    const key = id==='base-currency'?'baseCurrency':'defaultCurrency';
+    state.preferences={...state.preferences,[key]:normalizeCurrency(value)};
+    persist(); render(); return;
+  }
+  if (!['tx-currency','tx-wallet','tx-date'].includes(id)) return;
+  const form = $('#tx-form'), {currency,exchangeBatchId,rate} = form.elements;
+  ++rateRequest;
+  if (id==='tx-currency') {
+    exchangeBatchId.value = 'reference';
+    rate.value = ledgerRate(currency.value);
+  } else if (id==='tx-wallet') {
+    const batch = batches().find(b=>b.id===value);
+    if (batch) { currency.value=batch.currency; rate.value=batch.rate; }
+  }
+  delete form.dataset.ratePending;
+  delete form.dataset.rateInfo;
+  updateFxFields();
+  if (exchangeBatchId.value==='reference') loadTransactionRate();
+});
+document.addEventListener('input',e=>{
+  if (e.target.id==='tx-original' || e.target.id==='tx-rate') updateFxFields();
 });
 
-function baseTxFields(t={title:'',amount:'',category:'其他',date:today(),type:'expense',note:''}){return `<div class="form-grid">${field('交易名称',`<input name="title" maxlength="60" required value="${esc(t.title)}" placeholder="例如：午饭、地铁、买了一副耳机">`,true)}${field('金额（原币）',`<input name="amount" inputmode="decimal" required type="number" min="0.01" step="0.01" max="100000000" placeholder="0.00" value="${t.amount? t.amount/100:''}">`)}${field('收支类型',`<select name="type"><option value="expense" ${t.type==='expense'?'selected':''}>支出</option><option value="income" ${t.type==='income'?'selected':''}>收入</option></select>`)}${field('分类',`<select name="category">${categoryOptions(t.category)}</select>`)}${field('交易日期',`<input name="date" type="date" value="${esc(t.date)}" required>`)}${field('备注',`<input name="note" maxlength="160" placeholder="选填，给这一笔留点记忆" value="${esc(t.note)}">`,true)}</div>`;}
 let uploadURLs=[];
 let visionReceiptFiles=[];
 const MAX_RECEIPTS=9;
@@ -6381,16 +6627,25 @@ function txModal(mode='manual',id=''){recognition?.stop();recognition=null;modal
   ? `<button class="button primary" data-action="parse-ai">${icon('arrow',14)} 用 AI 理解</button><button class="button" data-action="parse-text">本地规则</button>`
   : `<button class="button primary" data-action="parse-text">生成待确认记录 ${icon('arrow',14)}</button>`}</div><p class="panel-note vision-note">${visionReady(visionCfg)
   ? `AI 能处理 AA、均摊、“三个人一共三百”、上周五这类口语；本地规则只认“28元”这种写法。`
-  : `本地规则只认“28元”“¥28”这类写法。<button class="text-button" data-action="vision-settings">配置 AI</button> 后可以说“和朋友吃饭一共300，AA”。`}</p><div id="parse-results"></div>`;if(mode==='image')content=imageModalBody();openModal(id?'修改这笔记录':'记下生活的一笔',id?'修改账目不会自动改变已关联物品的购入价格。':'先核对，再入账。每一笔，都由你确认。',tabs+content);}
-function baseReadTx(form){const f=new FormData(form),title=String(f.get('title')||'').trim(),date=String(f.get('date')||'');if(!title)throw Error('请填写交易名称');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('请选择交易日期');const category=String(f.get('category')||'');return {title,amount:toCents(f.get('amount')),date,category,type:String(f.get('type')),note:String(f.get('note')||'').trim()};}
+  : `本地规则只认“28元”“¥28”这类写法。<button class="text-button" data-action="vision-settings">配置 AI</button> 后可以说“和朋友吃饭一共300，AA”。`}</p><div id="parse-results"></div>`;if(mode==='image')content=imageModalBody();openModal(id?'修改这笔记录':'记下生活的一笔',id?'修改账目不会自动改变已关联物品的购入价格。':'先核对，再入账。每一笔，都由你确认。',tabs+content);
+ if(mode==='manual'||id){updateFxFields();if(!id)loadTransactionRate();}
+}
 function assetModal(id='',tx=null){const a=state.assets.find(a=>a.id===id)||{name:tx?.title||'',category:tx?.category||'数码家电',emoji:'auto',price:tx?.amount||'',date:tx?.date||today(),life:3,residual:0,returnDate:'',warrantyDate:'',status:'使用中',txId:tx?.id||'',note:'',resale:null};openModal(id?'照顾这件物品':'把拥有的，好好记下来','添加物品不会产生新支出。退货与保修期限以商家承诺为准。',`<form id="asset-form" data-id="${esc(id)}" data-tx="${esc(a.txId)}"><div class="form-grid">${field('物品名称',`<input name="name" maxlength="60" value="${esc(a.name)}" required placeholder="例如：AirPods Pro 2"><span class="field-hint">建议写清品牌与型号，行情查询会按它匹配</span>`,true)}${field('购买价格（人民币）',`<input name="price" type="number" step="0.01" min="0.01" required value="${a.price?a.price/100:''}">`)}${field('购买日期',`<input name="date" type="date" required max="${today()}" value="${a.date}">`)}${field('物品分类',`<select name="category">${categoryOptions(a.category)}</select>`)}${field('当前状态',`<select name="status">${['使用中','待退货','闲置','已售出','已回收'].map(s=>`<option ${a.status===s?'selected':''}>${s}</option>`).join('')}</select>`)}${field('预计使用年限',`<input name="life" type="number" min="0.5" max="100" step="0.5" required value="${a.life}">`)}${field('预计残值（元）',`<input name="residual" type="number" min="0" step="0.01" required value="${a.residual/100}">`)}${field('退货截止日（选填）',`<input name="returnDate" type="date" value="${a.returnDate}">`)}${field('保修截止日（选填）',`<input name="warrantyDate" type="date" value="${a.warrantyDate}">`)}${field('二手参考价（选填）',`<input name="resale" type="number" min="0" step="0.01" placeholder="手动填写，非平台报价" value="${a.resale===null?'':a.resale/100}">`)}${field('展示图标',`<select name="emoji">${[['auto','自动匹配'],['phone','手机 / 平板'],['box','物品'],['headphones','耳机'],['laptop','电脑'],['camera','相机'],['bag','包袋'],['book','书籍']].map(([v,l])=>`<option value="${v}" ${a.emoji===v?'selected':''}>${l}</option>`).join('')}</select>`)}${field('备注',`<input name="note" maxlength="160" value="${esc(a.note)}" placeholder="成色、配件或使用情况">`,true)}</div><div class="form-error" id="form-error" role="alert"></div><div class="form-actions">${id?`<button type="button" class="button danger" data-action="delete-asset" data-id="${esc(id)}">删除物品</button>`:''}<button type="button" class="button" data-action="close">取消</button><button class="button primary" type="submit">保存物品</button></div></form>`,true);}
 function budgetModal(){openModal('给花费一个温柔的边界','预算用于对照每月支出，不代表实际账户余额。',`<form id="budget-form"><label class="field">每月预算（人民币）<input name="budget" inputmode="decimal" type="number" min="0.01" step="0.01" value="${state.budget/100}" required></label><div class="form-error" id="form-error" role="alert"></div><div class="form-actions"><button class="button" type="button" data-action="close">取消</button><button class="button primary" type="submit">保存预算</button></div></form>`);}
 function confirmModal(title,description,action,id=''){openModal(title,'操作前，请确认你想保留的数据。',`<p class="confirm-details">${esc(description)}</p><div class="form-actions"><button class="button" data-action="close">取消</button><button class="button danger" data-action="${action}" data-id="${esc(id)}">确认${action==='confirm-reset'?'重置':'删除'}</button></div>`);}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('已生成导出文件');}
-function exportCSV(){const cell=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['日期','交易名称','收支类型','分类','金额（元）','币种','备注'],...[...state.transactions].sort(sortTx).map(t=>[t.date,t.title,t.type==='income'?'收入':'支出',t.category,(t.amount/100).toFixed(2),'CNY',t.note])];download(`来财账本-${today()}.csv`,'\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');}
+function exportCSV(){const cell=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['日期','交易名称','收支类型','分类','金额（人民币元）','原币金额','原币币种','使用汇率','备注'],...[...state.transactions].sort(sortTx).map(t=>[t.date,t.title,t.type==='income'?'收入':'支出',t.category,(t.amount/100).toFixed(2),t.currency&&Number.isSafeInteger(t.originalAmount)?(t.originalAmount/100).toFixed(2):'',t.currency||'',t.currency&&t.rate?String(t.rate):'',t.note])];download(`来财账本-${today()}.csv`,'\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');}
 function parseAndRender(){try{const text=$('#natural-text').value;parsed=parseText(text);if(!parsed.length){$('#parse-results').innerHTML='<div class="notice amber" style="margin-top:20px">没有找到可确认的记录。试试“午饭28元，打车35元”，也可切换手动输入。</div>';return;}$('#parse-results').innerHTML=draftForm(parsed,'本地规则 · 非 AI',`已生成 ${parsed.length} 条草稿。规则可能遗漏信息，请核对原文和金额；无法解析的部分不会入账。`);}catch(e){toast(e.message);}}
 function startVoice(){if(recognition){recognition.stop();recognition=null;return;}const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){$('#voice-hint').textContent='当前浏览器不支持语音输入，请在下方直接输入文字。';return;}try{recognition=new Speech();recognition.lang='zh-CN';recognition.interimResults=false;recognition.continuous=false;recognition.onstart=()=>{$('.voice-button')?.classList.add('listening');if($('#voice-hint'))$('#voice-hint').textContent='正在聆听…再点一次停止';};recognition.onresult=e=>{if($('#natural-text'))$('#natural-text').value+=e.results[0][0].transcript;};recognition.onerror=e=>{if($('#voice-hint'))$('#voice-hint').textContent=e.error==='not-allowed'?'麦克风权限未获准，请使用文字输入。':'语音服务暂不可用，请直接输入文字。';};recognition.onend=()=>{recognition=null;$('.voice-button')?.classList.remove('listening');if($('#voice-hint')?.textContent.includes('聆听'))$('#voice-hint').textContent='录音结束，请核对文字并生成待确认记录';};recognition.start();}catch{recognition=null;toast('语音服务不可用，可以直接输入文字');}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;switch(action){case 'close':closeModal();break;case 'add-tx':txModal();break;case 'edit-tx':txModal('manual',id);break;case 'add-asset':assetModal();break;case 'edit-asset':assetModal(id);break;case 'asset-market':openAssetMarket(id);break;case 'item-assistant':openItemAssistant(id);break;case 'asset-detail':openAssetDetail(id,b.dataset.tab);break;case 'asset-lookup':lookupDetailMarket();break;case 'asset-save-defaults':saveDetailDefaults();break;case 'asset-generate':generateAssetAll();break;case 'asset-recognize':recognizeAssetModel();break;case 'asset-range-retry':retryAssetRange(id);break;case 'asset-copy':copyAssetListing(b);break;case 'market-query':queryMarket();break;case 'market-advice':askResaleAdvice();break;case 'market-listing-copy':copyListingText();break;case 'settings':case 'ledger':case 'assets':location.hash=action;break;case 'budget':budgetModal();break;case 'month-prev':case 'month-next':{const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(action==='month-prev'?-1:1),1));month=d.toISOString().slice(0,7);render();break;}case 'chart-week':chartMode='week';render();break;case 'chart-month':chartMode='month';render();break;case 'reminders':openModal('一些值得记住的小事','未来30天内的退货与保修期限。仅站内提醒，不会发送通知。',renderReminders());break;case 'depreciation':openModal('估值，算给你看','这是帮助整理物品的估算，不是市场报价。',`<div class="value-explanation">数码家电按前快后慢的曲线折旧。当前估值 = 预计残值 ＋（购买价 − 预计残值）× 剩余使用年限占比²。其他物品按剩余占比直线折旧。<br><br>例如，购入价 2000 元、残值 200 元的耳机，用到预计寿命一半时，估值为 650 元。到期后按残值计算，已售出或已回收的物品计为零。<br><br>这是来财用于比较的估算基准。转转历史成交参考、在售挂牌和手动参考价单独展示，实际到手金额还受物况、议价和运费影响。</div>`);break;case 'parse-text':parseAndRender();break;case 'parse-ai':parseWithAI();break;case 'voice-start':startVoice();break;case 'export-csv':exportCSV();break;case 'export-json':download(`来财备份-${today()}.json`,JSON.stringify(state,null,2),'application/json');break;case 'reset':confirmModal('重新开始示例体验？','这会覆盖当前浏览器内的全部账目、物品、预算和自选设置。建议先在设置页导出备份。','confirm-reset');break;case 'confirm-reset':state=seed();persist();closeModal();render();toast('已恢复示例数据');break;case 'delete-tx':confirmModal('删除这笔记录？','账本与统计会同步更新。已关联物品会保留，原交易关联将解除。','confirm-delete-tx',id);break;case 'confirm-delete-tx':state.transactions=state.transactions.filter(t=>t.id!==id);state.assets.forEach(a=>{if(a.txId===id)a.txId='';});persist();closeModal();render();toast('记录已删除');break;case 'delete-asset':confirmModal('删除这件物品？','物品与提醒会删除，关联的原始消费记录会保留。','confirm-delete-asset',id);break;case 'confirm-delete-asset':state.assets=state.assets.filter(a=>a.id!==id);persist();closeModal();render();toast('物品已删除');break;case 'news-live':newsTab='live';render();break;case 'news-related':newsTab='related';render();break;case 'news-knowledge':newsTab='knowledge';render();break;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;switch(action){
+case 'rates-refresh':refreshLedgerRates();break;
+case 'fetch-tx-rate':loadTransactionRate();break;
+case 'exchange-add':exchangeBatchModal();break;
+case 'exchange-edit':exchangeBatchModal(id);break;
+case 'exchange-toggle':if(expandedBatchIds.has(id))expandedBatchIds.delete(id);else expandedBatchIds.add(id);render();break;
+case 'exchange-delete':confirmModal('删除这个换汇批次？','已关联的账目会保留原币金额和入账汇率，删除后将解除批次关联。','confirm-delete-exchange',id);break;
+case 'confirm-delete-exchange':detachBatch(id);state.exchangeBatches=batches().filter(b=>b.id!==id);expandedBatchIds.delete(id);persist();closeModal();render();toast('换汇批次已删除');break;
+case 'close':closeModal();break;case 'add-tx':txModal();break;case 'edit-tx':txModal('manual',id);break;case 'add-asset':assetModal();break;case 'edit-asset':assetModal(id);break;case 'asset-market':openAssetMarket(id);break;case 'item-assistant':openItemAssistant(id);break;case 'asset-detail':openAssetDetail(id,b.dataset.tab);break;case 'asset-lookup':lookupDetailMarket();break;case 'asset-save-defaults':saveDetailDefaults();break;case 'asset-generate':generateAssetAll();break;case 'asset-recognize':recognizeAssetModel();break;case 'asset-range-retry':retryAssetRange(id);break;case 'asset-copy':copyAssetListing(b);break;case 'market-query':queryMarket();break;case 'market-advice':askResaleAdvice();break;case 'market-listing-copy':copyListingText();break;case 'settings':case 'ledger':case 'assets':location.hash=action;break;case 'budget':budgetModal();break;case 'month-prev':case 'month-next':{const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(action==='month-prev'?-1:1),1));month=d.toISOString().slice(0,7);render();break;}case 'chart-week':chartMode='week';render();break;case 'chart-month':chartMode='month';render();break;case 'reminders':openModal('一些值得记住的小事','未来30天内的退货与保修期限。仅站内提醒，不会发送通知。',renderReminders());break;case 'depreciation':openModal('估值，算给你看','这是帮助整理物品的估算，不是市场报价。',`<div class="value-explanation">数码家电按前快后慢的曲线折旧。当前估值 = 预计残值 ＋（购买价 − 预计残值）× 剩余使用年限占比²。其他物品按剩余占比直线折旧。<br><br>例如，购入价 2000 元、残值 200 元的耳机，用到预计寿命一半时，估值为 650 元。到期后按残值计算，已售出或已回收的物品计为零。<br><br>这是来财用于比较的估算基准。转转历史成交参考、在售挂牌和手动参考价单独展示，实际到手金额还受物况、议价和运费影响。</div>`);break;case 'parse-text':parseAndRender();break;case 'parse-ai':parseWithAI();break;case 'voice-start':startVoice();break;case 'export-csv':exportCSV();break;case 'export-json':download(`来财备份-${today()}.json`,JSON.stringify(state,null,2),'application/json');break;case 'reset':confirmModal('重新开始示例体验？','这会覆盖当前浏览器内的全部账目、物品、预算和自选设置。建议先在设置页导出备份。','confirm-reset');break;case 'confirm-reset':state=seed();persist();closeModal();render();toast('已恢复示例数据');break;case 'delete-tx':confirmModal('删除这笔记录？','账本与统计会同步更新。已关联物品会保留，原交易关联将解除。','confirm-delete-tx',id);break;case 'confirm-delete-tx':state.transactions=state.transactions.filter(t=>t.id!==id);state.assets.forEach(a=>{if(a.txId===id)a.txId='';});persist();closeModal();render();toast('记录已删除');break;case 'delete-asset':confirmModal('删除这件物品？','物品与提醒会删除，关联的原始消费记录会保留。','confirm-delete-asset',id);break;case 'confirm-delete-asset':state.assets=state.assets.filter(a=>a.id!==id);persist();closeModal();render();toast('物品已删除');break;case 'news-live':newsTab='live';render();break;case 'news-related':newsTab='related';render();break;case 'news-knowledge':newsTab='knowledge';render();break;
 case 'account':openAccountEntry();break;
 case 'login':loginModal();break;
 case 'send-code':doSendCode();break;
@@ -6403,7 +6658,7 @@ case 'import-json':{const f=$('#import-file');if(f)f.click();break;}
 case 'import-merge':{if(!importPayload)break;try{localStorage.setItem('laicai.backup.v1',JSON.stringify({at:new Date().toISOString(),state}));}catch{}const m=mergeStates(state,importPayload.state);state=m.state;importPayload=null;persist();closeModal();render();toast('合并完成：新增 '+m.added+' 笔账目、'+m.addedAssets+' 件物品，跳过 '+m.duplicates+' 条重复');break;}
 case 'import-replace':{if(!importPayload)break;try{localStorage.setItem('laicai.backup.v1',JSON.stringify({at:new Date().toISOString(),state}));}catch{}state=importPayload.state;importPayload=null;persist();closeModal();render();toast('已覆盖导入');break;}
 case 'market-refresh':marketKey='';if(quoteLoader&&quoteLoader.reset)quoteLoader.reset();render();break;case 'watchlist':openModal('留意你关心的市场','这里只管理演示自选；不代表真实持仓，不会发起交易。',`<form id="watchlist-form">${markets.map(m=>`<label class="check-label" style="padding:15px 0;border-bottom:1px solid var(--line)"><input type="checkbox" name="watch" value="${m.id}" ${state.watchlist.includes(m.id)?'checked':''}><span>${m.name}<small style="display:block;color:#9caa8d;font-size:10px;margin-top:5px">${m.code} · ${m.sector}</small></span></label>`).join('')}<div class="form-actions"><button class="button primary" type="submit">保存自选</button></div></form>`);break;case 'recognize-receipt':recognizeReceipt();break;case 'remove-receipt':removeReceiptAt(Number(id));break;case 'clear-receipt':clearReceipts();break;case 'vision-settings':location.hash='settings';closeModal();render();break;case 'vision-test':testVision();break;case 'vision-clear':if(saveVisionCfg({...visionCfg,key:''})){render();toast('已清除本地保存的 API Key');}else toast('浏览器未能清除密钥');break;default:if(action.startsWith('entry-'))txModal(action.slice(6));}});
-document.addEventListener('submit',e=>{const form=e.target;if(!['tx-form','asset-form','budget-form','parsed-form','watchlist-form','vision-form','login-form'].includes(form.id))return;e.preventDefault();try{if(form.id==='tx-form'){const data=readTx(form),existing=state.transactions.find(t=>t.id===editTxId);
+document.addEventListener('submit',e=>{const form=e.target;if(!['tx-form','asset-form','budget-form','parsed-form','watchlist-form','vision-form','login-form','exchange-form'].includes(form.id))return;e.preventDefault();try{if(form.id==='exchange-form'){saveExchange(form);persist();closeModal();render();toast('换汇批次已保存');}else if(form.id==='tx-form'){const data=readTx(form),existing=state.transactions.find(t=>t.id===editTxId);
 if(!existing&&state.transactions.some(t=>t.title===data.title&&t.amount===data.amount&&t.date===data.date&&t.type===data.type))throw Error('存在同名、同金额、同日期的记录，请先检查账本，避免重复记账。');const tx={...data,id:existing?.id||createId()};const link=new FormData(form).has('asset');if(link&&data.type!=='expense')throw Error('只能将支出关联为购入物品');if(existing)state.transactions=state.transactions.map(t=>t.id===existing.id?tx:t);else state.transactions.unshift(tx);persist();closeModal();render();toast('记录已保存到此浏览器');if(link)assetModal('',tx);}else if(form.id==='asset-form'){const f=new FormData(form),price=toCents(f.get('price')),residual=Number(f.get('residual'))===0?0:toCents(f.get('residual')),life=Number(f.get('life')),date=String(f.get('date'));if(residual>price)throw Error('预计残值不能高于购买价格');if(life<.5||life>100)throw Error('使用年限需在0.5至100年之间');if(date>today())throw Error('购买日期不能晚于今天');for(const k of ['returnDate','warrantyDate'])if(f.get(k)&&f.get(k)<date)throw Error('退货或保修截止日不能早于购买日期');const a={id:form.dataset.id||createId(),txId:form.dataset.tx||'',name:String(f.get('name')).trim(),category:String(f.get('category')),emoji:f.get('emoji')==='auto'?classifyAsset(String(f.get('name'))).icon:String(f.get('emoji')),price,residual,life,date,returnDate:String(f.get('returnDate')),warrantyDate:String(f.get('warrantyDate')),status:String(f.get('status')),note:String(f.get('note')).trim(),resale:f.get('resale')===''?null:Number(f.get('resale'))===0?0:toCents(f.get('resale'))};const oldAsset=state.assets.find(x=>x.id===a.id);
 if(oldAsset?.listingDraft)a.listingDraft=oldAsset.listingDraft;
 if(oldAsset?.resaleSettings){
@@ -6411,7 +6666,7 @@ if(oldAsset?.resaleSettings){
   if(oldAsset.name!==a.name){a.resaleSettings.keyword=a.name;a.resaleSettings.chosen='';}
   if(oldAsset.warrantyDate!==a.warrantyDate){a.resaleSettings.warranty=!!a.warrantyDate&&a.warrantyDate>=today();a.resaleSettings.confirmed=false;}
 }
-if(!a.name)throw Error('请填写物品名称');if(form.dataset.categoryManual!=='1'&&(!form.dataset.id||form.dataset.nameChanged==='1'))a.category=classifyAsset(a.name,a.category).category;if(state.assets.some(x=>x.id===a.id))state.assets=state.assets.map(x=>x.id===a.id?a:x);else state.assets.push(a);persist();closeModal();render();toast('物品已保存，提醒已同步更新');}else if(form.id==='budget-form'){state.budget=toCents(new FormData(form).get('budget'));persist();closeModal();render();toast('月度预算已更新');}else if(form.id==='parsed-form'){const f=new FormData(form);const rows=parsed.map((t,i)=>{const title=String(f.get(`title-${i}`)).trim();if(!title)throw Error('请填写每一笔的交易名称');const category=String(f.get(`category-${i}`)||'');const currency=normalizeCurrency(f.get(`currency-${i}`)),originalAmount=toCents(f.get(`amount-${i}`)),rate=isForeign(currency)?Number(f.get(`rate-${i}`)):1;return {...t,currency,originalAmount,rate,title,amount:convertToCNY(originalAmount,rate),date:String(f.get(`date-${i}`)),type:String(f.get(`type-${i}`)),category,note:String(f.get(`note-${i}`)||t.note||'').trim().slice(0,160)};});const seen=new Set(state.transactions.map(t=>[t.title,t.amount,t.date,t.type].join('|')));for(const t of rows){const key=[t.title,t.amount,t.date,t.type].join('|');if(seen.has(key))throw Error('发现重复记录，请检查账本或修改草稿，避免重复入账。');seen.add(key);}state.transactions.unshift(...rows);persist();closeModal();render();toast(`已保存 ${rows.length} 笔记录`);}else if(form.id==='watchlist-form'){state.watchlist=new FormData(form).getAll('watch');persist();closeModal();marketKey='';render();toast('自选已更新');}else if(form.id==='login-form'){doVerify();}else if(form.id==='vision-form'){const cfg=collectVisionCfg();if(!(cfg.baseUrl.startsWith('http://')||cfg.baseUrl.startsWith('https://')))throw Error('接口地址需以 http:// 或 https:// 开头');if(!cfg.model)throw Error('请填写模型名称');if(!cfg.key)throw Error('请填写 API Key');if(!saveVisionCfg(cfg))throw Error('浏览器未能保存配置');render();toast('AI 服务配置已保存');}}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}});
+if(!a.name)throw Error('请填写物品名称');if(form.dataset.categoryManual!=='1'&&(!form.dataset.id||form.dataset.nameChanged==='1'))a.category=classifyAsset(a.name,a.category).category;if(state.assets.some(x=>x.id===a.id))state.assets=state.assets.map(x=>x.id===a.id?a:x);else state.assets.push(a);persist();closeModal();render();toast('物品已保存，提醒已同步更新');}else if(form.id==='budget-form'){state.budget=toCents(new FormData(form).get('budget'));persist();closeModal();render();toast('月度预算已更新');}else if(form.id==='parsed-form'){const f=new FormData(form);const rows=parsed.map((t,i)=>{const title=String(f.get(`title-${i}`)).trim();if(!title)throw Error('请填写每一笔的交易名称');const category=String(f.get(`category-${i}`)||'');const currency=normalizeCurrency(f.get(`currency-${i}`)),originalAmount=toCents(f.get(`amount-${i}`)),rate=isForeign(currency)?Number(f.get(`rate-${i}`)):1;return {...t,currency,originalAmount,rate,rateMode:form.querySelector('.draft-rate[data-idx="'+i+'"]')?.dataset.dirty==='1'?'manual':'reference',title,amount:convertToCNY(originalAmount,rate),date:String(f.get(`date-${i}`)),type:String(f.get(`type-${i}`)),category,note:String(f.get(`note-${i}`)||t.note||'').trim().slice(0,160)};});const seen=new Set(state.transactions.map(t=>[t.title,t.amount,t.date,t.type].join('|')));for(const t of rows){const key=[t.title,t.amount,t.date,t.type].join('|');if(seen.has(key))throw Error('发现重复记录，请检查账本或修改草稿，避免重复入账。');seen.add(key);}state.transactions.unshift(...rows);persist();closeModal();render();toast(`已保存 ${rows.length} 笔记录`);}else if(form.id==='watchlist-form'){state.watchlist=new FormData(form).getAll('watch');persist();closeModal();marketKey='';render();toast('自选已更新');}else if(form.id==='login-form'){doVerify();}else if(form.id==='vision-form'){const cfg=collectVisionCfg();if(!(cfg.baseUrl.startsWith('http://')||cfg.baseUrl.startsWith('https://')))throw Error('接口地址需以 http:// 或 https:// 开头');if(!cfg.model)throw Error('请填写模型名称');if(!cfg.key)throw Error('请填写 API Key');if(!saveVisionCfg(cfg))throw Error('浏览器未能保存配置');render();toast('AI 服务配置已保存');}}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}});
 document.addEventListener('input',e=>{if(e.target.id==='tx-search'){txSearch=e.target.value;$('#ledger-body').innerHTML=transactionTable(filteredTx());$('#tx-count').textContent=filteredTx().length+' 笔';}if(e.target.id==='asset-search'){assetSearch=e.target.value;refreshAssetGrid();ensureAssetRanges();}});
 document.addEventListener('change',e=>{const id=e.target.id;if(id==='import-file'){importBackupFile(e.target.files[0]);e.target.value='';}if(id==='month-filter'&&e.target.value){month=e.target.value;render();}if(id==='type-filter'){txType=e.target.value;render();}if(id==='category-filter'){txCategory=e.target.value;render();}if(id==='asset-status'){assetStatus=e.target.value;render();}if(id==='receipt-input'){handleReceipt(e.target.files);e.target.value='';}if(id==='vision-provider'){const p=presetFor(e.target.value),base=$('#vision-base'),model=$('#vision-model');if(base)base.value=p.baseUrl;if(model)model.value=p.models[0]||'';const form=e.target.form;form.elements.key.value='';updateVisionKeyHint(form);$('#vision-models').innerHTML=p.models.map(m=>'<option value="'+esc(m)+'">').join('');}});
 document.addEventListener('dragover',e=>{const z=e.target&&e.target.closest?e.target.closest('#upload-zone'):null;if(z){e.preventDefault();z.classList.add('dragover');}});
