@@ -3508,10 +3508,17 @@ function manualModel(name) {
   return '';
 }
 
+const manualExampleChapters=new Map([
+  ['蓝牙连不上，还能插线听歌吗？','sony-wired'],
+  ['交给买家前怎么清除配对记录？','sony-handoff'],
+  ['手机和电脑同时连接，电脑没声音怎么办？','sony-audio'],
+  ['手机突然黑屏，先试什么？','iphone-start'],
+  ['卖之前，怎么给买家看维修记录？','iphone-parts'],
+  ['交给买家前，怎么备份和清除数据？','iphone-handoff']
+]);
 function manualExamples(name) {
-  if (manualModel(name)==='Sony WH-1000XM4') return ['手机和电脑同时连接，电脑没声音怎么办？','交给买家前怎么清除配对记录？','蓝牙连不上，还能插线听歌吗？'];
-  if (manualModel(name)==='iPhone 13') return ['手机突然黑屏，先试什么？','交给买家前，怎么备份和清除数据？','卖之前，怎么给买家看维修记录？'];
-  return [];
+  const model=manualModel(name);
+  return [...manualExampleChapters].filter(([,id])=>manualChapters.some(row=>row.model===model && row.id===id)).map(([question])=>question);
 }
 
 async function searchManual(name,question,previous,explicit) {
@@ -3546,13 +3553,14 @@ async function searchManual(name,question,previous,explicit) {
     return {message:'这一章节可核对的步骤已经试完。若问题仍在，可以带上已尝试的步骤联系品牌支持进一步检查。',source:last};
   const rows=await readManualChapters(model);
   if(next && previous.step+1>=last.steps.length && last.id.endsWith('handoff')) return {message:'这一章节的交付清单已经走完，可打开原文再核对一次。',source:last};
-  const ids=next||(clarification&&!specific)?[last.id]:matched.map(row=>row.id);
+  const example=rows.find(row=>row.id===manualExampleChapters.get(question.trim()));
+  const ids=example?[example.id]:next||(clarification&&!specific)?[last.id]:matched.map(row=>row.id);
   const candidates=ids.length?ids.map(id=>rows.find(row=>row.id===id)).filter(Boolean):rows;
   const step=next?previous.step+1:0;
   // Bound the evidence sent to the chatflow, keeping the relevant part of each chapter.
   const limited=candidates.slice(0,ids.length?3:5);
   const evidence=limited.map(row=>({id:row.id,title:row.title,text:next?row.steps[step]:row.steps.join(' ')}));
-  return {model,candidates:limited,evidence,step,follow:next,strong:!!(next||matched.length)};
+  return {model,candidates:limited,evidence,step,follow:next,strong:!!(next||matched.length),example};
 
 }
 
@@ -3570,8 +3578,9 @@ async function answerManual(result,question,previous,session) {
     const payload=JSON.parse((await res.json()).answer);
     if(payload.kind!=='manual') throw Error('回答格式不符');
     selected=envelope.evidence.some(row=>row.id===payload.id) && candidates.find(row=>row.id===payload.id);
-    if (!selected || typeof payload.answer!=='string' || !payload.answer.trim()) return {message:empty};
-    answer=payload.answer;
+    if (selected && typeof payload.answer==='string' && payload.answer.trim()) answer=payload.answer;
+    else if(result.example) selected=result.example;
+    else return {message:empty};
   } catch {
     if(!result.strong) return {message:'手册问答服务暂时不可用，请稍后重试。'};
     selected=candidates[0];
@@ -3606,12 +3615,15 @@ async function openItemAssistant(id) {
    '图标': asset.emoji, '备注': asset.note
  }).filter(([, value]) => value !== '' && value != null));
  let resaleForm=validResaleSettings(asset.resaleSettings)||{...initialResaleForm(asset),chosen:'',confirmed:false};
+ const manualQuestions=manualExamples(resaleForm.chosen||resaleForm.keyword||item.model);
+ const exampleQuestions=manualQuestions.length ? manualQuestions.slice(0,2)
+   : [asset.returnDate?'退货期限是什么时候？':'转卖前该拍哪些照片？','现在卖二手还划算吗？'];
  let manualLast=null;
  let listingShown=false,marketBusy=false,evidenceChanged=false,latestEvidence='';
  const marketQuery=q=>/^(?:请|帮我|请帮我)?(?:查(?:最新|同款|一下|询)?|刷新|更新)(?:一下|最新|同款|市场|二手)*(?:价格|报价|行情)[。？！?！!]*$/.test(q) || q==='确认调研';
  const firstMessage=(question,action='')=>JSON.stringify({source:'managed_item',profile,question,action});
  const full=new URL('https://udify.app/chat/An3YZhWDCZIfpF3A');full.searchParams.set('item_context',JSON.stringify({...item,profile}));
- openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>${esc(itemDecision(asset))}</p></div></div><div class="item-chat-actions" aria-label="物品助手快捷操作"><button type="button" class="button" data-chat-query="帮我写挂售文案">写挂售文案</button><button type="button" class="button" data-chat-query="给我一份转卖拍照清单">转卖拍照建议</button><button type="button" class="button" data-chat-query="查最新行情">查最新行情</button></div><details class="manual-menu"><summary>使用与转卖前准备</summary><div class="manual-examples">${manualExamples(resaleForm.chosen||resaleForm.keyword||item.model).map(q=>'<button type="button" class="button" data-chat-query="'+esc(q)+'">'+esc(q)+'</button>').join('')||'当前型号暂未收录官方手册。'}</div></details><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><details class="chat-resale"><summary>查看或修改转卖设置</summary><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：退货期限是什么时候？现在卖二手还划算吗？"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在Dify中打开助手</a></div>`,true);
+ openModal('问问来财',esc(item.model),`<div class="item-chat"><div class="item-chat-log" role="log" aria-live="polite"><div class="item-chat-message assistant"><small>来财</small><p>${esc(itemDecision(asset))}</p></div></div><div class="item-chat-actions" aria-label="物品助手快捷操作"><button type="button" class="button" data-chat-query="帮我写挂售文案">写挂售文案</button><button type="button" class="button" data-chat-query="给我一份转卖拍照清单">转卖拍照建议</button><button type="button" class="button" data-chat-query="查最新行情">查最新行情</button></div><details class="manual-menu"><summary>使用与转卖前准备</summary><div class="manual-examples">${manualQuestions.map(q=>'<button type="button" class="button" data-chat-query="'+esc(q)+'">'+esc(q)+'</button>').join('')||'当前型号暂未收录官方手册。'}</div></details><details><summary>查看已带入的物品资料</summary><dl>${Object.entries(profile).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')}</dl></details><details class="chat-resale"><summary>查看或修改转卖设置</summary><p></p><button type="button" class="button" data-confirm-resale>以上正确</button> <button type="button" class="text-button" data-edit-resale>修改转卖设置</button><form hidden></form></details><form id="item-chat-form"><label class="visually-hidden" for="item-chat-query">向来财提问</label><textarea id="item-chat-query" maxlength="2000" rows="2" required placeholder="例如：${esc(exampleQuestions.join(' / '))}"></textarea><button class="button primary" type="submit">发送 ${icon('arrow',14)}</button></form><p class="item-chat-error" role="alert"></p><a class="text-button" href="${esc(full.href)}" target="_blank" rel="noopener noreferrer">在Dify中打开助手</a></div>`,true);
  const root=document.querySelector('.item-chat'),log=root.querySelector('.item-chat-log'),form=root.querySelector('#item-chat-form'),input=root.querySelector('textarea'),button=form.querySelector('button'),error=root.querySelector('.item-chat-error');
  const session=crypto.randomUUID();let token='',busy=false;
  const add=(role,text)=>{const row=document.createElement('div');row.className='item-chat-message '+role;row.innerHTML='<small>'+(role==='user'?'你':'来财')+'</small>'+(role==='user'?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':renderGrowthText(text));log.append(row);log.scrollTop=log.scrollHeight;};
