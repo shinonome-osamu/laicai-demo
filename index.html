@@ -3221,24 +3221,28 @@ function rangeCell(a) {
 }
 
 /** lite=卡片用（2 页快）；full=子页用（5 页准） */
-function fetchAssetRange(asset, full, keyword) {
+const pendingMarketRanges = new Map();
+function fetchAssetRange(asset, full, keyword, condition = '95') {
   const url = apiBase()
     + '/api/zz/market?keyword=' + encodeURIComponent(keyword || asset.name)
-    + '&condition=95' + (full ? '' : '&lite=1');
-  return fetch(url,{signal:AbortSignal.timeout(20000)})
-    .then(r => {
+    + '&condition=' + encodeURIComponent(condition) + (full ? '' : '&lite=1');
+  let pending = pendingMarketRanges.get(url);
+  if (!pending) {
+    pending = fetch(url,{signal:AbortSignal.timeout(12000)}).then(r => {
       if (!r.ok) throw Error('转转行情接口返回 '+r.status+'，请稍后重试。');
       return r.json();
-    })
-    .then(body => {
+    }).finally(()=>pendingMarketRanges.delete(url));
+    pendingMarketRanges.set(url,pending);
+  }
+  return pending.then(body => {
       if (!body.ok) throw Error('转转行情查询失败：'+(body.error || '服务异常'));
       const d = body.data || {};
       const deal = d.deal || {};
       const st = (d.listings && d.listings.stats) || {};
       if (!snapshotUsable(d)) throw Error('行情数据版本过旧，请刷新页面');
-      // 与子页默认参数保持一致：95新 + 保修状态，其余默认
+      // 同型号可以共享挂牌样本，但保修和使用时长属于每一件物品。
       const defaults = {
-        condition: '95',
+        condition,
         warranty: !!(asset.warrantyDate && asset.warrantyDate >= today()),
         fullBox: false,
         functional: true,
@@ -3457,7 +3461,7 @@ async function lookupDetailMarket() {
   try {
     const {snap,evidence}=await quickMarketSnapshot(model,d.form.condition);
     panel.textContent=evidence;showMarketSources(panel,snap);
-    if(snapshotUsable(snap)&&model===asset.name){
+    if(snapshotUsable(snap)&&model===asset.name&&snap.subset?.requested==='95'){
       const st=snap.listings.stats;
       assetRanges[asset.id]={status:'ok',data:{snapshot:snap,min:st.rangeMin,max:st.rangeMax},at:Date.now(),date:todayKey()};
       saveRangesToStorage();refreshAssetGrid();
@@ -3468,20 +3472,22 @@ async function lookupDetailMarket() {
 }
 
 // The build embeds the reviewed chapters so lookups also work on the single-file demo.
-const manualChapters = [{"model":"Sony WH-1000XM4","id":"sony-audio","title":"没有声音","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002753014.html","keywords":["没声","无声","没有声音","没声音","听不见","没响","不出声","没有反应的声音","不出声音","多点","双设备","切换设备","电脑没声","听不到"],"steps":["先确认播放设备正在播放，检查音量。如果手机和电脑同时连接耳机，暂停第一台设备并关闭其播放应用，再在第二台播放。第一台设备即使静音，也可能仍占用音频连接。","在电脑的声音设置中把输出设备切到这副耳机，然后重试。听音乐时需要蓝牙音乐连接；若使用音频线，检查插头是否插紧。","重新配对耳机与播放设备，或重新启动播放设备后再试。"]},{"model":"Sony WH-1000XM4","id":"sony-pair","title":"配对和连接 Bluetooth 设备","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752967.html","keywords":["配对","蓝牙","连不上","搜不到","找不到耳机","连接不上","无法连接","怎么连接","连接失败"],"steps":["让电量充足的耳机靠近要连接的设备（约 1 米内）。首次配对时开机即可；添加另一台设备时，按住电源键约 7 秒，等蓝灯连续双闪。","打开播放设备的蓝牙列表，选择 WH-1000XM4。如果先看到 LE_WH-1000XM4，请稍候，等不带 LE 的名称出现再选。"]},{"model":"Sony WH-1000XM4","id":"sony-charge","title":"无法进行充电","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002753016.html","keywords":["充不进","不充电","无法充电","充不上","充不进去","充不了","没充上"],"steps":["用随附的 USB Type-C 线连接耳机，检查耳机端和供电端是否插紧。使用电源适配器时，也检查它与插座的连接。","若由电脑供电，确认电脑已经开机并退出睡眠或休眠状态，再检查耳机是否开始充电。"]},{"model":"Sony WH-1000XM4","id":"sony-handoff","title":"初始化耳机以恢复出厂设置","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752993.html","keywords":["交付","交给买家","卖之前","转卖前","出售前","卖前","清除配对","清掉配对","清掉连接","清除连接","初始化","恢复出厂","解绑","送人","卖给别人"],"steps":["交付前若要清除所有配对，先确认可以清除个人设置：初始化会删除耳机内的全部配对记录，并恢复音量等出厂设置。断开 USB 线并关机，同时按住电源键和 CUSTOM 键至少 7 秒。蓝灯闪 4 次表示初始化完成。","初始化后，在原手机或电脑的蓝牙列表里删除这副耳机的旧配对信息。买家再次连接时需要重新配对。"]},{"model":"iPhone 13","id":"iphone-start","title":"无法开机或显示黑屏","url":"https://support.apple.com/zh-cn/116940","keywords":["开不了机","黑屏","死机","无响应","不开机","无法开机","开机没反应","屏幕不亮","开不起来"],"steps":["iPhone 13 黑屏无响应时，可先强制重新启动：快速按一下调高音量键，再快速按一下调低音量键，然后持续按侧边键，看到 Apple 标志后松开。","若仍无法开机，先充电一小时再试；如果显示低电量图标，检查供电配件并先充电半小时。完成排查仍无法启动，可联系 Apple 获取服务。"]},{"model":"iPhone 13","id":"iphone-charge","title":"iPhone 无法充电","url":"https://support.apple.com/zh-cn/108805","keywords":["充不进","不充电","无法充电","充不上","充不进去","充不了","充电没反应"],"steps":["检查线缆和适配器有无破损或弯针，有损坏就停用。连接可靠的插座，确认插紧后充电半小时。","如果还是无法开机或只显示电池图标，快速按一下音量加、再按一下音量减，随后按住侧边键直至出现 Apple 标志。继续充电半小时，仍无改善可联系 Apple 获取服务。"]},{"model":"iPhone 13","id":"iphone-handoff","title":"出售或赠送设备前的准备","url":"https://support.apple.com/zh-cn/109511","keywords":["交付","交给买家","卖之前","转卖前","出售前","卖前","清除数据","清空","个人资料","隐私","备份","抹掉","恢复出厂","退出账号","退出账户","送人","卖给别人"],"steps":["交付前先备份，并确认需要的资料已经转移。仍登录 iCloud 时不要逐张删除照片，这会同步删除其他设备上的副本。配过 Apple Watch 的话，先取消手表配对。","确认备份和转移完成后，按照官方指南中对应 iOS 版本的说明退出 Apple 账户。准备交付时，到「设置 → 通用 → 传输或还原 iPhone」选择「抹掉所有内容和设置」。这会清除本机个人数据。","完成交付准备后，从自己的受信任设备列表中移除旧 iPhone。改用非 Apple 手机时，另需注销 iMessage。"]},{"model":"iPhone 13","id":"iphone-lock","title":"交付时检查激活锁","url":"https://support.apple.com/zh-cn/108794","keywords":["激活锁","原机主","原所有者","已与物主锁定","买家无法激活","买家要我密码","你好界面"],"steps":["完成抹掉后应看到「你好」设置界面。如果进入设置时仍要求原机主的 Apple 账户，设备仍关联原账户。请由原机主按 Apple 指引移除关联，再让买家重新检查。"]}];
+const manualChapters = [{"model":"Sony WH-1000XM4","id":"sony-audio","title":"没有声音","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002753014.html","keywords":["没声","无声","没有声音","没声音","听不见","没响","不出声","没有反应的声音","不出声音","多点","双设备","切换设备","电脑没声","听不到"],"steps":["先确认播放设备正在播放，检查音量。如果手机和电脑同时连接耳机，暂停第一台设备并关闭其播放应用，再在第二台播放。第一台设备即使静音，也可能仍占用音频连接。","在电脑的声音设置中把输出设备切到这副耳机，然后重试。听音乐时需要蓝牙音乐连接；若使用音频线，检查插头是否插紧。","重新配对耳机与播放设备，或重新启动播放设备后再试。"]},{"model":"Sony WH-1000XM4","id":"sony-pair","title":"配对和连接 Bluetooth 设备","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752967.html","keywords":["配对","蓝牙","连不上","搜不到","找不到耳机","连接不上","无法连接","怎么连接","连接失败"],"steps":["让电量充足的耳机靠近要连接的设备（约 1 米内）。首次配对时开机即可；添加另一台设备时，按住电源键约 7 秒，等蓝灯连续双闪。","打开播放设备的蓝牙列表，选择 WH-1000XM4。如果先看到 LE_WH-1000XM4，请稍候，等不带 LE 的名称出现再选。"]},{"model":"Sony WH-1000XM4","id":"sony-charge","title":"无法进行充电","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002753016.html","keywords":["充不进","不充电","无法充电","充不上","充不进去","充不了","没充上"],"steps":["用随附的 USB Type-C 线连接耳机，检查耳机端和供电端是否插紧。使用电源适配器时，也检查它与插座的连接。","若由电脑供电，确认电脑已经开机并退出睡眠或休眠状态，再检查耳机是否开始充电。"]},{"model":"Sony WH-1000XM4","id":"sony-handoff","title":"初始化耳机以恢复出厂设置","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752993.html","keywords":["交付","交给买家","卖之前","转卖前","出售前","卖前","清除配对","清掉配对","清掉连接","清除连接","初始化","恢复出厂","解绑","送人","卖给别人"],"steps":["交付前若要清除所有配对，先确认可以清除个人设置：初始化会删除耳机内的全部配对记录，并恢复音量等出厂设置。断开 USB 线并关机，同时按住电源键和 CUSTOM 键至少 7 秒。蓝灯闪 4 次表示初始化完成。","初始化后，在原手机或电脑的蓝牙列表里删除这副耳机的旧配对信息。买家再次连接时需要重新配对。"]},{"model":"iPhone 13","id":"iphone-start","title":"无法开机或显示黑屏","url":"https://support.apple.com/zh-cn/116940","keywords":["开不了机","黑屏","死机","无响应","不开机","无法开机","开机没反应","屏幕不亮","开不起来"],"steps":["iPhone 13 黑屏无响应时，可先强制重新启动：快速按一下调高音量键，再快速按一下调低音量键，然后持续按侧边键，看到 Apple 标志后松开。","若仍无法开机，先充电一小时再试；如果显示低电量图标，检查供电配件并先充电半小时。完成排查仍无法启动，可联系 Apple 获取服务。"]},{"model":"iPhone 13","id":"iphone-charge","title":"iPhone 无法充电","url":"https://support.apple.com/zh-cn/108805","keywords":["充不进","不充电","无法充电","充不上","充不进去","充不了","充电没反应"],"steps":["检查线缆和适配器有无破损或弯针，有损坏就停用。连接可靠的插座，确认插紧后充电半小时。","如果还是无法开机或只显示电池图标，快速按一下音量加、再按一下音量减，随后按住侧边键直至出现 Apple 标志。继续充电半小时，仍无改善可联系 Apple 获取服务。"]},{"model":"iPhone 13","id":"iphone-handoff","title":"出售或赠送设备前的准备","url":"https://support.apple.com/zh-cn/109511","keywords":["交付","交给买家","卖之前","转卖前","出售前","卖前","清除数据","清空","个人资料","隐私","备份","抹掉","恢复出厂","退出账号","退出账户","送人","卖给别人"],"steps":["交付前先备份，并确认需要的资料已经转移。仍登录 iCloud 时不要逐张删除照片，这会同步删除其他设备上的副本。配过 Apple Watch 的话，先取消手表配对。","确认备份和转移完成后，按照官方指南中对应 iOS 版本的说明退出 Apple 账户。准备交付时，到「设置 → 通用 → 传输或还原 iPhone」选择「抹掉所有内容和设置」。这会清除本机个人数据。","完成交付准备后，从自己的受信任设备列表中移除旧 iPhone。改用非 Apple 手机时，另需注销 iMessage。"]},{"model":"iPhone 13","id":"iphone-lock","title":"交付时检查激活锁","url":"https://support.apple.com/zh-cn/108794","keywords":["激活锁","原机主","原所有者","已与物主锁定","买家无法激活","买家要我密码","你好界面"],"steps":["完成抹掉后应看到「你好」设置界面。如果进入设置时仍要求原机主的 Apple 账户，设备仍关联原账户。请由原机主按 Apple 指引移除关联，再让买家重新检查。"]},{"model":"Sony WH-1000XM4","id":"sony-wired","title":"使用随附的耳机连接线","url":"https://helpguide.sony.net/mdr/wh1000xm4/v1/zh-cn/contents/TP0002752965.html","keywords":["插线","有线","音频线","耳机线","没电还能听","关机听","关机用","蓝牙坏了还能用","没电还能用","线连"],"steps":["如果想确认还能否当有线耳机用，可以关机后用随附的音频线试听。把 L 形插头接到播放设备，另一端插紧耳机。如果能听见，说明这次有线播放可用；这项测试不能确定蓝牙故障的原因。","插线时蓝牙功能不可用。关机时仍可有线听音乐，使用降噪需要开机。音量和播放控制请在播放设备上操作。"]},{"model":"iPhone 13","id":"iphone-parts","title":"查看部件与维修历史","url":"https://support.apple.com/zh-cn/102658","keywords":["换过屏","换过电池","维修历史","维修记录","修过","部件历史","部件与维修","部件未知","是不是原装","换过零件","换过部件","原装屏"],"steps":["在 iOS 15.2 或更高版本打开「设置 → 通用 → 关于本机」，查看是否出现「部件与维修历史」。出售前可以和买家一起核对已显示的部件和记录。","看到「未知」时照实说明系统显示的字样。Apple 列出了多种可能，包括部件未正常工作；只凭这个标签无法确定具体原因。"]}];
 // Store one indexed edition per browser. Read the bundled copy in private/offline storage modes.
 let manualDatabase;
 async function readManualChapters(model) {
   const bundled=()=>manualChapters.filter(row=>row.model===model);
   if(typeof indexedDB==='undefined') return bundled();
   if(!manualDatabase) manualDatabase=new Promise((resolve,reject)=>{
-    const open=indexedDB.open('laicai.official-manuals',1);
+    const open=indexedDB.open('laicai.official-manuals',2);
     open.onupgradeneeded=()=>{
-      const store=open.result.createObjectStore('chapters',{keyPath:'id'});
-      store.createIndex('model','model');
+      const store=open.result.objectStoreNames.contains('chapters')
+        ? open.transaction.objectStore('chapters') : open.result.createObjectStore('chapters',{keyPath:'id'});
+      if(!store.indexNames.contains('model'))store.createIndex('model','model');
+      store.clear();
       for(const chapter of manualChapters) store.put(chapter);
     };
-    open.onsuccess=()=>resolve(open.result);
+    open.onsuccess=()=>{open.result.onversionchange=()=>{open.result.close();manualDatabase=null;};resolve(open.result);};
     open.onerror=()=>reject(open.error);
     open.onblocked=()=>reject(Error('手册数据库正被其他页面占用'));
   });
@@ -3503,8 +3509,8 @@ function manualModel(name) {
 }
 
 function manualExamples(name) {
-  if (manualModel(name)==='Sony WH-1000XM4') return ['手机和电脑同时连接，电脑没声音怎么办？','交给买家前怎么清除配对记录？'];
-  if (manualModel(name)==='iPhone 13') return ['手机突然黑屏，先试什么？','交给买家前，怎么备份和清除数据？'];
+  if (manualModel(name)==='Sony WH-1000XM4') return ['手机和电脑同时连接，电脑没声音怎么办？','交给买家前怎么清除配对记录？','蓝牙连不上，还能插线听歌吗？'];
+  if (manualModel(name)==='iPhone 13') return ['手机突然黑屏，先试什么？','交给买家前，怎么备份和清除数据？','卖之前，怎么给买家看维修记录？'];
   return [];
 }
 
@@ -3517,11 +3523,16 @@ async function searchManual(name,question,previous,explicit) {
   const follow=last && /^(试过|试了|按.*做了|还是|仍然|然后呢|下一步|继续|接下来|没用|不行|不管用|已经.*了|备份好了|备份完了|退出了|然后怎么办)/.test(q);
   const business=/行情|文案|拍照|运费|退货|保修|成色|多少钱|划算|回收价|比较自售和回收|估价|转卖设置/.test(q);
   const handover=/卖之前|卖前准备|(?:转卖|卖掉|出售|卖给|交给|卖这|卖了|出手|赠送|送人|交付|卖出去).{0,15}(?:之前|前|准备|清理|交付|买家|做什么)|(?:准备|明天|想把).{0,12}(?:卖掉|卖给|交付|送人)/.test(q);
+  if (/^(?:(?:刚刚?|才)?发现)?(?:还)?(?:少了|缺少|缺了)/.test(q) && !/[?？]|怎么|怎么办|还能/.test(q))return null;
+  const specific = /维修记录|维修历史|修过|换过|原装/.test(q) ? 'iphone-parts'
+    : /激活锁|原机主|原所有者|已与物主锁定/.test(q) ? 'iphone-lock'
+    : /有线|插线|耳机线|音频线/.test(q) ? 'sony-wired' : '';
   const terms=known.map(row=>({row,score:row.keywords.reduce((n,k)=>n+(q.includes(k)?k.length:0),0)
-    +(handover && row.id.endsWith('-handoff')?8:0)})).sort((a,b)=>b.score-a.score);
+    +(handover && row.id.endsWith('-handoff')?8:0)+(specific===row.id?30:0)})).sort((a,b)=>b.score-a.score);
   const matched=terms.filter(hit=>hit.score>0).map(hit=>hit.row);
   const technical=/说明书|手册|排查|坏了|还能不能(?:继续)?用|还能用吗|不能用|无法使用|怎么修|没反应|故障怎么办|开不了|没声|黑屏|不充电|充不进|配对|清除数据|初始化|恢复出厂|没声音|操作步骤/.test(q);
-  if ((business || /不对|更正|转卖信息|以上正确|^正确$|配件齐全|功能正常/.test(q)) && !/手册|说明书/.test(q)) return null;
+  if (business && !/手册|说明书/.test(q) && !(matched.length && /怎么查|怎么操作|怎么清|怎么备份|没声|开不了|充不进/.test(q))) return null;
+  if (!technical && !handover && !specific && /不对|更正|转卖信息|以上正确|^正确$|配件齐全|功能正常/.test(q)) return null;
   if(last && /^(好了|好用了|恢复了|能用了|有声音了|解决了)[。！!啦了]*$/.test(q))
     return {message:'既然已恢复，可以先继续使用，留意同一问题是否再次出现。'};
   if (!explicit && !technical && !matched.length && !follow && !clarification && !handover) return null;
@@ -3535,26 +3546,30 @@ async function searchManual(name,question,previous,explicit) {
     return {message:'这一章节可核对的步骤已经试完。若问题仍在，可以带上已尝试的步骤联系品牌支持进一步检查。',source:last};
   const rows=await readManualChapters(model);
   if(next && previous.step+1>=last.steps.length && last.id.endsWith('handoff')) return {message:'这一章节的交付清单已经走完，可打开原文再核对一次。',source:last};
-  const ids=next||clarification?[last.id]:matched.map(row=>row.id);
+  const ids=next||(clarification&&!specific)?[last.id]:matched.map(row=>row.id);
   const candidates=ids.length?ids.map(id=>rows.find(row=>row.id===id)).filter(Boolean):rows;
   const step=next?previous.step+1:0;
-  const evidence=candidates.map(row=>({id:row.id,title:row.title,text:row.id.endsWith('handoff')||clarification?row.steps.join('\n'):row.steps[step]}));
-  return {model,candidates,evidence,step,follow:next,strong:next||matched.length>0};
+  // Bound the evidence sent to the chatflow, keeping the relevant part of each chapter.
+  const limited=candidates.slice(0,ids.length?3:5);
+  const evidence=limited.map(row=>({id:row.id,title:row.title,text:next?row.steps[step]:row.steps.join(' ')}));
+  return {model,candidates:limited,evidence,step,follow:next,strong:!!(next||matched.length)};
+
 }
 
 async function answerManual(result,question,previous,session) {
   if(result.message) return result;
   const {model,candidates,evidence,step}=result;
   const envelope={source:'item_manual',model,question:question.slice(0,450),previous:result.follow?previous.text.slice(0,220):'',evidence};
+  while(envelope.evidence.length>1 && JSON.stringify(envelope).length>1950)envelope.evidence=envelope.evidence.slice(0,-1);
   const empty='该型号已收录的官方章节未能确认这个问题。可补充具体现象，例如在哪一步遇到问题。';
   let selected,answer;
   try {
-    const res=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),
+    const res=await fetch(apiBase()+'/api/dify/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),
       body:JSON.stringify({session,item:{model},query:JSON.stringify(envelope)})});
     if(!res.ok) throw Error('助手暂不可用');
     const payload=JSON.parse((await res.json()).answer);
     if(payload.kind!=='manual') throw Error('回答格式不符');
-    selected=candidates.find(row=>row.id===payload.id);
+    selected=envelope.evidence.some(row=>row.id===payload.id) && candidates.find(row=>row.id===payload.id);
     if (!selected || typeof payload.answer!=='string' || !payload.answer.trim()) return {message:empty};
     answer=payload.answer;
   } catch {
@@ -3562,11 +3577,18 @@ async function answerManual(result,question,previous,session) {
     selected=candidates[0];
   }
   // Keep the operation and its consequences together for handoff instructions.
-  const handoff=selected.id.endsWith('handoff') && !/不要|不想|不能|不抹|不清除|会不会|会丢|会删|影响|丢失|不备份/.test(question);
+  const handoff=selected.id.endsWith('handoff');
+  if(handoff && /不要|不想|不能|不抹|不清除|会不会|会丢|会删|影响|丢失|不备份/.test(question)){
+    const warning=selected.id==='iphone-handoff'
+      ? '抹掉会清除这台 iPhone 上的个人数据。想保留资料，可以先备份并确认已转移，再决定何时交付；登录 iCloud 时逐张删除照片也会同步到其他设备。'
+      : '初始化会删除耳机的全部配对记录，并恢复音量等设置。如果还想保留现有配对，可以先跳过初始化。';
+    return {message:warning,source:selected};
+  }
   const passage=selected.steps[step];
   if(handoff && result.follow) answer=passage;
   else if(handoff) answer=selected.steps.map((line,i)=>(i+1)+'. '+line).join('\n');
-  else if(!answer || result.follow) answer=passage;
+  else if(result.follow)answer=passage;
+  else if(!answer)answer=selected.steps.join('\n');
   return {message:answer,source:selected,position:step};
 }
 
@@ -3932,7 +3954,7 @@ function modelBoxMarkup() {
   else if (rec.error === 'failed') status = '<span class="model-status error">识别失败：' + esc(rec.message || '接口异常') + '；可直接按关键词查行情</span>';
   else if (rec.name) status = '<span class="model-status">识别结果：' + esc(rec.name) + (rec.level === 'LOW' || rec.level === 'UNKNOWN' ? '（置信度偏低）' : '') + '</span>';
   else if (rec.done) status = '<span class="model-status error">未识别到型号，建议写清品牌 + 型号 + 容量，例如「AirPods Pro 2 USB-C」</span>';
-  else status = '<span class="model-status">填好名称后可点“识别型号”，让系统按规范型号查行情</span>';
+  else status = '<span class="model-status">可直接生成转卖建议。需要核对具体版本时，可点“识别型号”。</span>';
   return '<label class="field model-field">物品名称 / 型号'
     + '<span class="model-row"><input id="asset-model-input" maxlength="60" value="' + esc(d.form.keyword || '') + '" placeholder="例如 AirPods Pro 二代" data-detail-field="keyword">'
     + '<button class="button" data-action="asset-recognize">识别型号</button></span></label>'
@@ -3942,7 +3964,10 @@ function modelBoxMarkup() {
 
 function renderModelBox() {
   const box = $('#asset-model-box');
-  if (box) box.innerHTML = modelBoxMarkup();
+  if (box) {
+    box.innerHTML=modelBoxMarkup();
+    if(assetDetail?.loading)for(const control of box.querySelectorAll('input,button'))control.disabled=true;
+  }
 }
 
 async function recognizeAssetModel() {
@@ -3950,17 +3975,20 @@ async function recognizeAssetModel() {
   if (!d) return;
   const keyword = String(d.form.keyword || '').trim();
   if (!keyword) { toast('请先填写物品名称或型号'); return; }
+  const active=()=>assetDetail===d && d.form.keyword.trim()===keyword;
   d.recognize = {loading: true, name: '', candidates: [], error: '', level: ''};
   renderModelBox();
   try {
-    const res = await fetch(apiBase() + '/api/zz/recognize?keyword=' + encodeURIComponent(keyword));
+    const res = await fetch(apiBase() + '/api/zz/recognize?keyword=' + encodeURIComponent(keyword),{signal:AbortSignal.timeout(4000)});
     const body = await res.json();
+    if(!active())return;
     if (!body.ok) throw Error(body.error || '识别失败');
     const data = body.data || {};
     d.recognize = {loading: false, done: true, name: data.name || '', candidates: data.candidates || [], error: data.error || '', message: data.message || '', level: data.level || ''};
     d.chosen = data.name || '';
     renderModelBox();
   } catch (err) {
+    if(!active())return;
     d.recognize = {loading: false, done: true, name: '', candidates: [], error: 'failed', message: (err && err.message) || '识别失败', level: ''};
     renderModelBox();
   }
@@ -4033,8 +4061,9 @@ function sampleLinksMarkup(snapshot) {
 function assetDetailPanel() {
   const d = assetDetail;
   if (!d) return '';
-  if (d.loading) return '<p class="ai-note loading"><span class="spinner"></span>AI 正在写估价报告与文案…</p>';
-  if (d.error) return '<div class="notice amber">' + icon('info', 15) + esc(d.error) + '</div>';
+  const copies=d.listings?.length ? '<section class="report-block"><h3>转卖文案</h3>'+d.listings.map(listingCardMarkup).join('')+'</section>' : '';
+  if (d.loading && !d.report) return '<p class="ai-note loading" role="status">正在查询同型号、所选成色的转转样本…</p>'+copies;
+  if (d.error) return '<div class="notice amber">' + icon('info', 15) + esc(d.error) + '</div>'+copies;
   if (!d.report) {
     return '<p class="panel-note">点「查同款行情」可单独查看转转价格依据。「问问来财」也可以直接帮你准备挂售文案。</p>';
   }
@@ -4050,7 +4079,8 @@ function assetDetailPanel() {
     + reportSectionMarkup('市场行情', rep.market, lowConfidence ? '样本量偏少，需谨慎参考' : '')
     + reportSectionMarkup('挂牌价建议', rep.pricing)
     + reportSectionMarkup('持有成本', rep.holding)
-    + '<p class="panel-note">AI 判断：' + actionText + (rep.risks.length ? ' · ' + esc(rep.risks.join('；')) : '') + '</p>'
+    + '<p class="panel-note">根据物品状态和行情：' + actionText + (rep.risks.length ? ' · ' + esc(rep.risks.join('；')) : '') + '</p>'
+    + (d.aiNote ? reportSectionMarkup('AI 补充建议',{headline:'',body:d.aiNote}) : d.loading ? '<p class="panel-note" role="status">AI 正在补充建议，文案已可复制。</p>' : '')
     + (rep.unverified.length ? '<div class="notice amber">文中出现了参考数据之外的数字（' + rep.unverified.join('、') + '），请以上方指标为准。</div>' : '')
     + (d.listings && d.listings.length
       ? '<section class="report-block"><h3>转卖文案</h3>' + d.listings.map(listingCardMarkup).join('') + '</section>'
@@ -4062,16 +4092,18 @@ function renderAssetDetail() {
   const panel = $('#asset-detail-panel');
   if (panel) panel.innerHTML = assetDetailPanel();
   const btn = document.querySelector('[data-action="asset-generate"]');
-  if (btn) btn.textContent = assetDetail && assetDetail.loading ? '生成中…' : '生成转卖建议 & 转卖文案';
+  if (btn) {
+    const busy=!!assetDetail?.loading;
+    btn.textContent=busy?'生成中…':'生成转卖建议 & 转卖文案';
+    for(const control of btn.closest('.detail-form').querySelectorAll('input,select,button'))control.disabled=busy;
+  }
 }
 
-function detailSnapshot(a, condition, keyword) {
-  const useCache = !keyword || keyword === a.name;
-  const cached = assetRanges[a.id];
-  if (useCache && cached && cached.status === 'ok' && cached.data && snapshotUsable(cached.data.snapshot)) {
-    return Promise.resolve(cached.data.snapshot);
-  }
-  return fetchAssetRange(a, true, keyword).then(r => r.snapshot);
+async function detailSnapshot(a, condition, keyword) {
+  const cached = assetRanges[a.id], snapshot=cached?.data?.snapshot;
+  if (cached?.status==='ok' && Date.now()-cached.at<RANGE_TTL && snapshot?.keyword===keyword
+      && snapshot.subset?.requested===condition && snapshotUsable(snapshot)) return snapshot;
+  return (await fetchAssetRange(a,false,keyword,condition)).snapshot;
 }
 
 /** 模型写的 headline 必须包含真实区间的两个数字，否则用区间重写 */
@@ -4086,50 +4118,60 @@ function alignHeadline(rep, price) {
   return rep;
 }
 
+function resaleReportFromMarket(asset, price, hold) {
+  const {count,subsetUsed} = price.basis;
+  const action = asset.status==='闲置'?'sell':asset.status==='使用中'?'hold':'wait';
+  return {action,unverified:[],risks:[],
+    market:{headline:'参考挂牌区间 ¥'+price.range.min+'–¥'+price.range.max,
+      body:'依据转转 '+count+' 条'+(subsetUsed?'同成色':'筛选后')+'挂牌样本估算，实际成交价还会受议价和运费影响。'},
+    pricing:{headline:'建议挂牌 ¥'+price.recommended,
+      body:'按出售节奏选取样本价位，并预留约 '+Math.round(price.buffer*100)+'% 的议价空间。'},
+    holding:hold?{headline:'已持有 '+hold.days+' 天',body:itemDecision(asset)+' 按建议挂牌价估算，每天的持有成本约 ¥'+(hold.daily/100).toFixed(2)+'。'}:null};
+}
+
 async function generateAssetAll() {
-  const d = assetDetail;
-  if (!d) return;
-  const a = state.assets.find(x => x.id === d.id);
-  if (!a) return;
-  if (!visionReady(visionCfg)) { toast('需要先配置 AI（设置 → AI 服务配置）'); return; }
-  d.loading = true;
-  d.error = '';
-  d.listingError = '';
+  const d=assetDetail;
+  if(!d || d.loading)return;
+  const a=state.assets.find(x=>x.id===d.id);
+  if(!a)return;
+  const f={...d.form}, keyword=(d.chosen||f.keyword||a.name).trim();
+  if(!keyword){toast('请填写物品型号');return;}
+  const copiesFor=model=>{
+    const signature=listingSignature(a,model,f);
+    return savedListingPair(a,signature)||saveListingPair(a,signature,difyListingPair(model,f,'可提供实物照片，请留言说明想了解的细节。'));
+  };
+  Object.assign(d,{loading:true,error:'',aiNote:'',report:null,price:null,snapshot:null,listings:copiesFor(keyword)});
   renderAssetDetail();
   try {
-    const keyword = (d.chosen || d.form.keyword || a.name).trim();
-    const features = {...d.form};
-    const signature = listingSignature(a,keyword,features);
-    const snap = await detailSnapshot(a, features.condition, keyword);
-    const price = estimatePrice(snap, {
-      condition: features.condition,
-      ageMonths: Number(features.ageMonths) || 0,
-      warranty: features.warranty,
-      fullBox: features.fullBox,
-      functional: features.functional,
-      urgency: features.urgency
-    });
-    if (!price.ok) throw Error(price.reason || '没有可用的市场样本');
-    const hold = holdingStats(a, price.recommended);
-    const payload = await chatJson(buildReportMessages({...a, name: keyword}, {features, price, snapshot: snap, hold, condition: features.condition}), visionTuning(visionCfg, {long: true}));
-    const rep = alignHeadline(normalizeReport(payload, reportAllowedNumbers(price, hold, snap)), price);
-    if (!rep.ok) throw Error(rep.reason || '报告生成失败');
-    d.snapshot = snap;
-    d.price = price;
-    d.hold = hold;
-    d.report = rep;
-    try {
-      const pair = savedListingPair(a,signature) || (rep.listings.length===2 ? rep.listings : await generateListingPair(a,keyword,features));
-      d.listings = saveListingPair(a,signature,pair);
-    } catch (err) {
-      d.listings = null;
-      d.listingError = err.message || '文案生成失败';
+    let model=keyword,snap;
+    try { snap=await detailSnapshot(a,f.condition,model); }
+    catch(firstError){
+      if(d.chosen || d.recognize?.done || assetDetail!==d)throw firstError;
+      await recognizeAssetModel();
+      if(!d.chosen || d.chosen===keyword || assetDetail!==d)throw firstError;
+      model=d.chosen;
+      snap=await detailSnapshot(a,f.condition,model);
     }
-  } catch (err) {
-    d.error = err && err.message ? err.message : '生成失败';
-  } finally {
-    d.loading = false;
+    if(assetDetail!==d)return;
+    if(model!==keyword)d.listings=copiesFor(model);
+    const price=estimatePrice(snap,f);
+    if(!price.ok)throw Error(price.reason||'本次未取得可用挂牌样本');
+    const hold=holdingStats(a,price.recommended);
+    Object.assign(d,{price,snapshot:snap,hold,report:resaleReportFromMarket(a,price,hold)});
+    if(!visionReady(visionCfg))return;
     renderAssetDetail();
+    try {
+      const messages=[{role:'system',content:'用一两句中文给卖家一条可执行的挂牌或沟通建议。仅依据给定物品资料。不要复述数字、编造物况或价格，不要输出 JSON。'},
+        {role:'user',content:JSON.stringify({型号:model,状态:a.status,成色:conditionLabel(f.condition),功能选项:f.functional,配件选项:f.fullBox,出售节奏:f.urgency,资料已确认:!!f.confirmed})}];
+      const choice=await requestVisionChat(visionCfg,messages,{...visionTuning(visionCfg),maxTokens:900},12000);
+      const note=choice.message?.content;
+      if(choice.finish_reason!=='length' && typeof note==='string' && note.trim())d.aiNote=note.trim().slice(0,260);
+    } catch { d.aiNote=''; }
+  } catch(err){
+    d.error='本次未取得可核对的转转挂牌区间，已保留文案。'+(err?.name==='TimeoutError'?'行情查询超时，可稍后重试。':String(err.message||'请稍后重试。'));
+  } finally {
+    d.loading=false;
+    if(assetDetail===d)renderAssetDetail();
   }
 }
 
